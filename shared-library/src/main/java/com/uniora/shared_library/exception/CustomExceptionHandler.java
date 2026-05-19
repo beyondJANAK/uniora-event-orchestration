@@ -1,0 +1,179 @@
+package com.uniora.shared_library.exception;
+
+import com.uniora.shared_library.base.controller.BaseController;
+import com.uniora.shared_library.config.CustomMessageSource;
+import com.uniora.shared_library.constants.AppConstants;
+import com.uniora.shared_library.dto.res.GlobalApiRes;
+import com.uniora.shared_library.enums.Message;
+import com.uniora.shared_library.enums.ViolationType;
+import com.uniora.shared_library.utils.common.StringUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.hibernate.PropertyValueException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.DataException;
+import org.hibernate.exception.GenericJDBCException;
+import org.hibernate.query.SyntaxException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Slf4j
+@RestControllerAdvice
+public class CustomExceptionHandler extends BaseController {
+    private final CustomMessageSource messageSource;
+
+    public CustomExceptionHandler(CustomMessageSource messageSource, CustomMessageSource messageSource1) {
+        super(messageSource);
+        this.messageSource = messageSource1;
+    }
+
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<GlobalApiRes<?>> appExceptionHandler(AppException e) {
+        String message = Objects.nonNull(e.getMessageCode()) ?
+                messageSource.get(String.valueOf(e.getMessageCode().getCode()), e.getArgs()) : e.getMessage();
+        log.error(message, e);
+        HttpStatus httpStatus = HttpStatus.valueOf(e.getStatus());
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(message, httpStatus));
+    }
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<GlobalApiRes<?>> apiExceptionHandler(ApiException e) {
+        HttpStatus httpStatus = e.getStatus();
+        log.error(e.getMessage(), e);
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(e.getMessage(), httpStatus));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<GlobalApiRes<?>> handleMethodArgumentNotValid(MethodArgumentNotValidException e) {
+        log.error(e.getMessage(), e);
+        return handle(e.getBindingResult().getAllErrors());
+    }
+
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<GlobalApiRes<?>> handleBindException(BindException e) {
+        log.error(e.getMessage(), e);
+        return handle(e.getBindingResult().getAllErrors());
+    }
+
+    private ResponseEntity<GlobalApiRes<?>> handle(List<ObjectError> errors) {
+        HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
+        String message = errors.stream()
+                .map(error -> {
+                    FieldError fieldError = (FieldError) error;
+                    return switch (Objects.requireNonNull(fieldError.getCode())) {
+                        case AppConstants.NOT_NULL, AppConstants.NOT_EMPTY, AppConstants.NOT_BLANK ->
+                                messageSource.get(Message.REQUIRED.getCode(), StringUtils.toTitleSpaced(fieldError.getField()));
+                        default ->
+                                messageSource.get(Message.INVALID.getCode(), StringUtils.toTitleSpaced(fieldError.getField()));
+                    };
+                }).collect(Collectors.joining(","));
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(message, httpStatus));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<GlobalApiRes<?>> handleGlobalException(Exception e) {
+        HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
+        log.error(e.getMessage(), e);
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode()), httpStatus));
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<GlobalApiRes<?>> handleMissingHeaders(MissingRequestHeaderException e) {
+        HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
+        log.error(e.getMessage(), e);
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(e.getMessage(), httpStatus));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<GlobalApiRes<?>> handleConstraintViolation(DataIntegrityViolationException ex) {
+        Throwable cause = ex.getCause();
+        String message;
+        String constraintName;
+        HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
+        log.error(cause.getMessage(), ex);
+        switch (cause) {
+            case ConstraintViolationException cve -> {
+                constraintName = cve.getConstraintName();
+                String sqlState = cve.getSQLException().getSQLState();
+                Message messageCode = switch (ViolationType.fromCode(sqlState)) {
+                    case ViolationType.UNIQUE_VIOLATION -> Message.UNIQUE_VIOLATION;
+                    case ViolationType.FOREIGN_KEY_VIOLATION -> Message.FOREIGN_KEY_VIOLATION;
+                    case ViolationType.NOT_NULL_VIOLATION -> Message.NOT_NULL_VIOLATION;
+                    default -> Message.CONSTRAINT_VIOLATION;
+                };
+                message = messageSource.get(messageCode.getCode(), constraintName);
+            }
+            case DataException de -> {
+                log.error(de.getMessage());
+                String sqlState = de.getSQLException().getSQLState();
+                Message messageCode = switch (ViolationType.fromCode(sqlState)) {
+                    case ViolationType.VALUE_LENGTH_VIOLATION -> Message.LENGTH_VIOLATION;
+                    case ViolationType.VALUE_RANGE_VIOLATION -> Message.RANGE_VIOLATION;
+                    case ViolationType.DATA_FORMAT -> Message.DATA_FORMAT_VIOLATION;
+                    case ViolationType.DATE_FORMAT -> Message.DATE_TIME_FORMAT_VIOLATION;
+                    default -> Message.DATA_EXCEPTION;
+                };
+                message = messageSource.get(messageCode.getCode());
+            }
+            case PropertyValueException pe -> {
+                log.error(pe.getMessage());
+                message = messageSource.get(Message.PROPERTY_EXCEPTION.getCode());
+            }
+            case GenericJDBCException dbx -> {
+                log.error(dbx.getMessage());
+                httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+                message = messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode());
+            }
+            case SyntaxException se -> {
+                log.error(se.getMessage());
+                httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+                message = messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode());
+            }
+            default -> {
+                log.error(cause.getMessage());
+                httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+                message = messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode());
+            }
+        }
+        return ResponseEntity.status(httpStatus)
+                .body(errorResponse(message, httpStatus));
+    }
+
+//    @ExceptionHandler(JwtException.class)
+//    public ResponseEntity<GlobalApiRes<?>> handleJwtException(JwtException ex) {
+//        log.error(ex.getMessage(), ex);
+//        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//                .body(errorResponse(ex.getMessage(), HttpStatus.UNAUTHORIZED));
+//    }
+//
+//    @ExceptionHandler(AuthenticationException.class)
+//    public ResponseEntity<GlobalApiRes<?>> handleAuthenticationException(AuthenticationException ex) {
+//        log.error(ex.getMessage(), ex);
+//        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//                .body(errorResponse(ex.getMessage(), HttpStatus.UNAUTHORIZED));
+//    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<GlobalApiRes<?>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        log.error(ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(errorResponse(ex.getMessage(), HttpStatus.METHOD_NOT_ALLOWED));
+    }
+}

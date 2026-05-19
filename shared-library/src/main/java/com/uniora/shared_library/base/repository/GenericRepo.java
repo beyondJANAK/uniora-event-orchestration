@@ -1,0 +1,81 @@
+package com.uniora.shared_library.base.repository;
+
+import com.uniora.shared_library.base.entity.BaseEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.NoRepositoryBean;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.Serializable;
+import java.util.List;
+import java.util.Optional;
+
+@NoRepositoryBean
+public interface GenericRepo<T extends BaseEntity, ID extends Serializable> extends
+        JpaSpecificationExecutor<T>,
+        JpaRepository<T, ID> {
+
+
+    @Override
+    @Transactional(readOnly = true)
+    @Query("select e from #{#entityName} e where e.id = ?1 and e.isActive = true")
+    Optional<T> findById(ID id);
+
+    @Transactional(readOnly = true)
+    @Query("select e from #{#entityName} e where e.id = ?1")
+    Optional<T> findInActiveById(ID id);
+
+    @Override
+    @Transactional(readOnly = true)
+    @Query("select e from #{#entityName} e where e.isActive = true")
+    List<T> findAll();
+
+    @Transactional(readOnly = true)
+    @Query("select e from #{#entityName} e ")
+    List<T> findAllNonActiveAndActive();
+
+    @Override
+    @Transactional(readOnly = true)
+    @Query("select e from #{#entityName} e where e.id in ?1 and e.isActive = true")
+    List<T> findAllById(Iterable<ID> ids);
+
+    @Override
+    @Query("update #{#entityName} e set e.isActive= false where e.id = ?1")
+    @Transactional
+    @Modifying
+    void deleteById(ID id);
+
+    @Query("update #{#entityName} e set e.isActive=true where e.id = ?1")
+    @Transactional
+    @Modifying
+    void activeById(ID id);
+
+    @Override
+    @Transactional
+    default void delete(T entity) {
+        deleteById((ID) entity.getId());
+    }
+
+    @Override
+    @Transactional
+    default void deleteAll(Iterable<? extends T> entities) {
+        entities.forEach(entitiy -> deleteById((ID) entitiy.getId()));
+    }
+
+    @Query("select exists(select 1 from #{#entityName} e where e.id = ?1 and e.isActive = true)")
+    boolean check(ID id);
+
+
+    @Query("delete from #{#entityName} e where e.id = ?1")
+    @Transactional
+    @Modifying
+    void deletePermanentlyById(ID id);
+
+    @Transactional
+    default void deleteAllPermanently(Iterable<? extends T> entities) {
+        entities.forEach(entitiy -> deletePermanentlyById((ID) entitiy.getId()));
+    }
+
+}
