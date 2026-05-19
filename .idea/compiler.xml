@@ -2,37 +2,52 @@
 <project version="4">
   <component name="CompilerConfiguration">
     <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
       <profile name="Maven default annotation processors profile" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="event-management-service" />
-        <module name="auth-service" />
-        <module name="shared-library" />
-        <module name="reporting-service" />
-        <module name="eureka-server" />
+        <module name="registry" />
+        <module name="notification" />
+        <module name="shared" />
+        <module name="auth" />
+        <module name="report" />
+        <module name="bms" />
+        <module name="ems" />
         <module name="gateway" />
-        <module name="notification-service" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
-      <module name="booking-management-service" target="1.5" />
+      <module name="auth-service" target="1.8" />
+      <module name="booking-management-service" target="1.8" />
+      <module name="eureka-server" target="1.8" />
+      <module name="event-management-service" target="1.8" />
       <module name="event-management-service (1)" target="1.8" />
       <module name="event-management-service (2)" target="21" />
+      <module name="notification-service" target="1.8" />
+      <module name="reporting-service" target="1.8" />
+      <module name="shared-library" target="1.8" />
       <module name="uniora-event-orchestration" target="21" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="auth" options="-parameters" />
       <module name="auth-service" options="-parameters" />
-      <module name="booking-management-service" options="" />
+      <module name="bms" options="-parameters" />
+      <module name="booking-management-service" options="-parameters" />
+      <module name="ems" options="-parameters" />
       <module name="eureka-server" options="-parameters" />
       <module name="event-management-service" options="-parameters" />
       <module name="event-management-service (1)" options="-parameters" />
       <module name="event-management-service (2)" options="-parameters" />
       <module name="gateway" options="-parameters" />
+      <module name="notification" options="-parameters" />
       <module name="notification-service" options="-parameters" />
+      <module name="registry" options="-parameters" />
+      <module name="report" options="-parameters" />
       <module name="reporting-service" options="-parameters" />
+      <module name="shared" options="-parameters" />
       <module name="shared-library" options="-parameters" />
       <module name="uniora-event-orchestration" options="-parameters" />
     </option>

@@ -9,7 +9,7 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.uniora</groupId>
-	<artifactId>reporting-service</artifactId>
+	<artifactId>report</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name/>
 	<description/>

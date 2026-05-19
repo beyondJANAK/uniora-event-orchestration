@@ -9,7 +9,7 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.uniora</groupId>
-	<artifactId>booking-management-service</artifactId>
+	<artifactId>bms</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name/>
 	<description/>
