@@ -1,4 +1,4 @@
-package com.uniora.shared_library.config;
+package com.uniora.shared_library.config.auditing;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -13,25 +13,15 @@ import java.util.List;
 @Component
 @Scope(scopeName = "request", proxyMode = ScopedProxyMode.TARGET_CLASS)
 public class AuthenticatedUser {
-
     private Long id;
-
     private String userType;
-
     private String accessToken;
-
     private String username;
-
     private String email;
-
     private String role;
-
     private List<String> scopes;
-
     private Long userTypeId;
-
     private String deviceId;
-
     private String clientType;
 
     public String getUsername() {
