@@ -24,7 +24,8 @@ public class FallbackController {
             ServerHttpRequest request) {
 
         String originalPath = request.getHeaders().getFirst("X-Forwarded-Path");
-        String method = request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
+        request.getMethod();
+        String method = request.getMethod().name();
 
         log.warn("[{}] Fallback triggered: service={} method={} originalPath={}",
                 traceId, serviceName, method, originalPath);

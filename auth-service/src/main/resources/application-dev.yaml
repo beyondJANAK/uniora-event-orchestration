@@ -1,0 +1,45 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_URL:localhost}:${DB_PORT:5432}/${DB_NAME:uniora_db}
+    username: ${DB_USERNAME:uniora_admin}
+    password: ${DB_PASSWORD:uniora@123}
+    hikari:
+      pool-name: Hikari-uniora-auth
+      maximum-pool-size: 50
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+jwt:
+  access-expiry: ${EXPIRY_TIME:3600000}
+  refresh-expiry: ${REFRESH_EXPIRY:86400000}
+  secret-key: ${SECRET_KEY:5DNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c58=}
+  refresh-key: ${REFRESH_KEY:7HNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c99=}
+  issuer: uniora
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka
+    fetch-registry: true
+    register-with-eureka: true
+    registry-fetch-interval-seconds: 10
+  instance:
+    preferIpAddress: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
