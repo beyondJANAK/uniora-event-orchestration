@@ -1,12 +1,15 @@
-package com.uniora.auth_service.config.security.interceptor;
+package com.uniora.shared_library.config.security.interceptor;
 
-import com.uniora.auth_service.constants.AppConstants;
+import com.uniora.shared_library.constants.AppConstants;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-@Configuration @RequiredArgsConstructor
+@Configuration
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "security.jwt.enabled", havingValue = "true", matchIfMissing = true)
 public class InterceptorConfig implements WebMvcConfigurer {
     private final AuthInterceptor authInterceptor;
 

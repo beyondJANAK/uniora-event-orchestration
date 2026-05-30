@@ -1,7 +1,7 @@
 package com.uniora.auth_service.service;
 
-import com.uniora.auth_service.config.security.impl.UserDetailInfoService;
-import com.uniora.auth_service.config.security.jwt.JwtService;
+import com.uniora.auth_service.config.security.UserDetailInfoService;
+import com.uniora.shared_library.config.security.jwt.JwtService;
 import com.uniora.auth_service.dto.req.AuthReq;
 import com.uniora.auth_service.dto.req.ChangePasswordReq;
 import com.uniora.auth_service.dto.req.LogoutReq;
@@ -34,6 +34,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -149,8 +151,15 @@ public class AuthService {
         if (user.getRoleList() != null) {
             role = user.getRoleList().stream().map(Role::getRoleName).collect(Collectors.joining(","));
         }
+
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("role", role);
+        claims.put("userType", user.getUserType().name());
+        claims.put("fullName", user.getFullName());
+        claims.put("email", user.getEmail());
+
         return AuthRes.builder()
-                .accessToken(jwtService.generateToken(user.getUsername(), role, user))
+                .accessToken(jwtService.generateToken(user.getId(), user.getUsername(), claims))
                 .refreshToken(jwtService.generateRefreshToken(user.getId(), user.getUsername()))
                 .userId(user.getId())
                 .username(user.getUsername())

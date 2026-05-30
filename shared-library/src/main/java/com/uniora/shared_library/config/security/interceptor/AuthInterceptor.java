@@ -1,20 +1,23 @@
-package com.uniora.auth_service.config.security.interceptor;
+package com.uniora.shared_library.config.security.interceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
-import com.uniora.auth_service.dto.AuthenticatedDetail;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
+import com.uniora.shared_library.dto.AuthenticatedDetail;
 import com.uniora.shared_library.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-@Configuration @RequiredArgsConstructor
+@Configuration
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "security.jwt.enabled", havingValue = "true", matchIfMissing = true)
 public class AuthInterceptor implements HandlerInterceptor {
 
     private final AuthenticatedUser authenticatedUser;

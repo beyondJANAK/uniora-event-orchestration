@@ -1,8 +1,9 @@
-package com.uniora.auth_service.config.security;
+package com.uniora.shared_library.config.security;
 
-import com.uniora.auth_service.config.security.jwt.JwtAuthFilter;
-import com.uniora.auth_service.constants.AppConstants;
+import com.uniora.shared_library.config.security.jwt.JwtAuthFilter;
+import com.uniora.shared_library.constants.AppConstants;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -23,9 +24,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
-@Component @EnableWebSecurity @EnableMethodSecurity @RequiredArgsConstructor
+@Component
+@EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "security.jwt.enabled", havingValue = "true", matchIfMissing = true)
 public class SecurityConfig {
-
     private final JwtAuthFilter jwtAuthFilter;
     private final AuthEntryPoint authEntryPoint;
 

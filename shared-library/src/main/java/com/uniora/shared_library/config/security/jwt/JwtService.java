@@ -1,7 +1,6 @@
-package com.uniora.auth_service.config.security.jwt;
+package com.uniora.shared_library.config.security.jwt;
 
-import com.uniora.auth_service.dto.AuthenticatedDetail;
-import com.uniora.auth_service.entity.User;
+import com.uniora.shared_library.dto.AuthenticatedDetail;
 import com.uniora.shared_library.enums.Message;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.exception.UnauthorizedException;
@@ -59,17 +58,12 @@ public class JwtService {
     }
 
     // ─── Token Generation ───
-    public String generateToken(String userName, String role, User user) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("role", role);
-        claims.put("userType", user.getUserType().name());
-        claims.put("fullName", user.getFullName());
-        claims.put("email", user.getEmail());
+    public String generateToken(Long userId, String username, Map<String, Object> claims) {
         claims.put("type", "access");
 
         return Jwts.builder()
-                .id(String.valueOf(user.getId()))
-                .subject(userName)
+                .id(String.valueOf(userId))
+                .subject(username)
                 .claims(claims)
                 .issuer(issuer)
                 .issuedAt(new Date())

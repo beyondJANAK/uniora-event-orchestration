@@ -1,4 +1,4 @@
-package com.uniora.auth_service.config.security;
+package com.uniora.shared_library.config.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uniora.shared_library.dto.res.GlobalApiRes;

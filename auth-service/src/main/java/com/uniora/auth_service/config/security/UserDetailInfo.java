@@ -1,4 +1,4 @@
-package com.uniora.auth_service.config.security.impl;
+package com.uniora.auth_service.config.security;
 
 import com.uniora.auth_service.entity.User;
 import lombok.RequiredArgsConstructor;

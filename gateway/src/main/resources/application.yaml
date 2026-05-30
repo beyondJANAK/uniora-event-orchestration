@@ -174,3 +174,7 @@ logging:
     com.example.gateway: DEBUG
     org.springframework.cloud.gateway: INFO
     io.github.resilience4j: INFO
+
+security:
+  jwt:
+    enabled: false

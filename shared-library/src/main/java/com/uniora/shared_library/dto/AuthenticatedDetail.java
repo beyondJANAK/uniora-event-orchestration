@@ -1,4 +1,4 @@
-package com.uniora.auth_service.dto;
+package com.uniora.shared_library.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
