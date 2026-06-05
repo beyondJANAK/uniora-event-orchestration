@@ -17,6 +17,8 @@ public class AppConstants {
             "/api/v1/refresh-token", "/api/v1/forgot-password",
             "/api/v1/set-password",
             "/public/api/v1/**",
-            "/actuator/health"
+            "/actuator/health",
+            "/public/**",
+            "/error"
     };
 }

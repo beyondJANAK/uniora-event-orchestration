@@ -13,8 +13,10 @@ public class SecurityHeadersFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        return chain.filter(exchange).then(Mono.fromRunnable(() -> {
+
+        exchange.getResponse().beforeCommit(() -> {
             HttpHeaders headers = exchange.getResponse().getHeaders();
+
             headers.set("X-Content-Type-Options", "nosniff");
             headers.set("X-Frame-Options", "DENY");
             headers.set("X-XSS-Protection", "1; mode=block");
@@ -22,7 +24,12 @@ public class SecurityHeadersFilter implements GlobalFilter, Ordered {
             headers.set("Cache-Control", "no-store");
             headers.set("Pragma", "no-cache");
             headers.remove("Server");
-        }));
+            headers.remove(HttpHeaders.CONTENT_LENGTH);
+
+            return Mono.empty();
+        });
+
+        return chain.filter(exchange);
     }
 
     @Override

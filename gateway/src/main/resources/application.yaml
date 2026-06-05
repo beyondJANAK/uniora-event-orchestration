@@ -18,8 +18,6 @@ spring:
           forwarded:
             enabled: true
           default-filters:
-            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
-            - AddResponseHeader=Access-Control-Allow-Origin, ${CORS_ALLOWED_ORIGIN:*}
             - name: Retry
               args:
                 retries: 3
@@ -84,6 +82,21 @@ spring:
           httpclient:
             connect-timeout: 5000
             response-timeout: 10s
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:3000"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+                maxAge: 3600
 
 # ── Eureka ─────────────────────────────────────────────────────────────
 eureka:

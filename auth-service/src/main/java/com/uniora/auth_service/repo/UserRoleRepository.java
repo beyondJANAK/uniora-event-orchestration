@@ -9,4 +9,6 @@ import java.util.List;
 public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
     List<UserRole> findByUserId(Long userId);
     void deleteByUserId(Long userId);
+
+    boolean existsByUserIdAndRoleId(Long id, Long id1);
 }
