@@ -2,6 +2,7 @@ package com.uniora.auth_service.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.uniora.auth_service.enums.user.UserType;
+import com.uniora.auth_service.enums.user.VerificationStatus;
 import com.uniora.shared_library.base.entity.AuditActiveEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,6 +20,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Getter
@@ -69,4 +71,20 @@ public class User extends AuditActiveEntity {
 
     @Transient
     private List<Role> roleList;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_status")
+    private VerificationStatus verificationStatus;
+
+    @Column(name = "verification_document_id")
+    private Long verificationDocumentId;
+
+    @Column(name = "verification_note")
+    private String verificationNote;
+
+    @Column(name = "verified_date")
+    private LocalDateTime verifiedDate;
+
+    @Column(name = "verified_by")
+    private Long verifiedBy;
 }

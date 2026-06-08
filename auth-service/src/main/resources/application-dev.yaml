@@ -43,3 +43,10 @@ eureka:
     preferIpAddress: true
     lease-renewal-interval-in-seconds: 10
     lease-expiration-duration-in-seconds: 30
+
+app:
+  admin:
+    username: admin
+    password: admin@123
+    email: admin@uniora.com
+    full-name: System Administrator

@@ -6,5 +6,6 @@ import lombok.Setter;
 @Getter
 @Setter
 public class LogoutReq {
+    private String bearerToken;
     private String refreshToken;
 }

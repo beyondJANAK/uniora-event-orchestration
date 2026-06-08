@@ -1,6 +1,10 @@
 package com.uniora.shared_library.constants;
 
-public class ApiConstants {
+import lombok.Getter;
+
+@Getter
+public class GlobalApiConstants {
+    public static final String API_VERSION = "/api/v1";
     public static final String PUBLIC = "/public";
 
     public static class Generic {

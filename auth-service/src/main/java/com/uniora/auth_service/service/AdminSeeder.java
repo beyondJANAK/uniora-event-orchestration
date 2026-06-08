@@ -10,6 +10,7 @@ import com.uniora.auth_service.repo.UserRepository;
 import com.uniora.auth_service.repo.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,16 +29,16 @@ public class AdminSeeder {
     private final UserRoleRepository userRoleRepository;
     private final PasswordEncoder passwordEncoder;
 
-//    @Value("${app.admin.username:admin}")
+    @Value("${app.admin.username:admin}")
     private String adminUsername = "admin";
 
-//    @Value("${app.admin.password:Admin@1234}")
+    @Value("${app.admin.password:admin@123}")
     private String adminPassword = "admin@123";
 
-//    @Value("${app.admin.email:admin@uniora.com}")
+    @Value("${app.admin.email:admin@uniora.com}")
     private String adminEmail = "admin@gmail.com";
 
-//    @Value("${app.admin.full-name:System Administrator}")
+    @Value("${app.admin.full-name:System Administrator}")
     private String adminFullName = "ADMIN";
 
     @EventListener(ApplicationReadyEvent.class)
@@ -54,18 +55,16 @@ public class AdminSeeder {
         }
     }
 
-    // ── Roles ──
-
     private Role ensureAdminRole() {
-        Optional<Role> existing = roleRepository.findByRoleCode("ADMIN");
+        Optional<Role> existing = roleRepository.findByRoleCode("SUPER_ADMIN");
         if (existing.isPresent()) {
             log.debug("Admin role already exists (id={})", existing.get().getId());
             return existing.get();
         }
 
         Role role = new Role();
-        role.setRoleCode("ADMIN");
-        role.setRoleName("Administrator");
+        role.setRoleCode("SUPER_ADMIN");
+        role.setRoleName("Admin");
         role.setDescription("System administrator with full access");
         role.setActive(true);
         role.setCreatedDate(LocalDateTime.now());
@@ -80,7 +79,10 @@ public class AdminSeeder {
 
     private void ensureDefaultRoles() {
         createRoleIfAbsent("CUSTOMER", "Customer", "Regular customer / event attendee");
-        createRoleIfAbsent("ORGANIZER", "Event Organizer", "Event organizer (requires verification)");
+        createRoleIfAbsent("EVENT_ORGANIZER", "Event Organizer", "Event organizer (requires verification)");
+        createRoleIfAbsent("EVENT_MANAGER", "Event Manager", "Event manager");
+        createRoleIfAbsent("VOLUNTEER", "Volunteer", "Volunteer");
+        createRoleIfAbsent("GATE_KEEPER", "Gate Keeper", "Gate keeper");
     }
 
     private void createRoleIfAbsent(String code, String name, String description) {
@@ -99,8 +101,6 @@ public class AdminSeeder {
         roleRepository.save(role);
         log.info("Created {} role", code);
     }
-
-    // ── Admin User ──
 
     private User ensureAdminUser() {
         Optional<User> existing = userRepository.findByUsername(adminUsername);
@@ -127,8 +127,6 @@ public class AdminSeeder {
         log.info("Created admin user '{}' (id={})", adminUsername, user.getId());
         return user;
     }
-
-    // ── Junction ──
 
     private void ensureUserRoleMapping(User user, Role role) {
         boolean exists = userRoleRepository.existsByUserIdAndRoleId(user.getId(), role.getId());

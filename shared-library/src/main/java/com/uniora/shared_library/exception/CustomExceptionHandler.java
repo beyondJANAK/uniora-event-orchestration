@@ -2,7 +2,7 @@ package com.uniora.shared_library.exception;
 
 import com.uniora.shared_library.base.controller.BaseController;
 import com.uniora.shared_library.config.CustomMessageSource;
-import com.uniora.shared_library.constants.AppConstants;
+import com.uniora.shared_library.constants.GlobalAppConstants;
 import com.uniora.shared_library.dto.res.GlobalApiRes;
 import com.uniora.shared_library.enums.Message;
 import com.uniora.shared_library.enums.ViolationType;
@@ -75,7 +75,7 @@ public class CustomExceptionHandler extends BaseController {
                 .map(error -> {
                     FieldError fieldError = (FieldError) error;
                     return switch (Objects.requireNonNull(fieldError.getCode())) {
-                        case AppConstants.NOT_NULL, AppConstants.NOT_EMPTY, AppConstants.NOT_BLANK ->
+                        case GlobalAppConstants.NOT_NULL, GlobalAppConstants.NOT_EMPTY, GlobalAppConstants.NOT_BLANK ->
                                 messageSource.get(Message.REQUIRED.getCode(), StringUtils.toTitleSpaced(fieldError.getField()));
                         default ->
                                 messageSource.get(Message.INVALID.getCode(), StringUtils.toTitleSpaced(fieldError.getField()));

@@ -1,6 +1,6 @@
 package com.uniora.shared_library.config.security.interceptor;
 
-import com.uniora.shared_library.constants.AppConstants;
+import com.uniora.shared_library.constants.GlobalAppConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +16,6 @@ public class InterceptorConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
-                .excludePathPatterns(AppConstants.WHITELISTED_URLS);
+                .excludePathPatterns(GlobalAppConstants.WHITELISTED_URLS);
     }
 }

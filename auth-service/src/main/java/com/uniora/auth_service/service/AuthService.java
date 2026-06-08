@@ -1,6 +1,7 @@
 package com.uniora.auth_service.service;
 
 import com.uniora.auth_service.config.security.UserDetailInfoService;
+import com.uniora.auth_service.enums.user.VerificationStatus;
 import com.uniora.shared_library.config.security.jwt.JwtService;
 import com.uniora.auth_service.dto.req.AuthReq;
 import com.uniora.auth_service.dto.req.ChangePasswordReq;
@@ -18,14 +19,19 @@ import com.uniora.auth_service.repo.RoleRepository;
 import com.uniora.auth_service.repo.UserRepository;
 import com.uniora.auth_service.repo.UserRoleRepository;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
+import com.uniora.shared_library.constants.GlobalAppConstants;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.exception.ResourceAlreadyExistsException;
 import com.uniora.shared_library.exception.ResourceNotFoundException;
 import com.uniora.shared_library.exception.UnauthorizedException;
+import com.uniora.shared_library.utils.EntityLookupUtil;
+import com.uniora.shared_library.utils.common.AppUtil;
+import com.uniora.shared_library.utils.common.LOG;
 import io.jsonwebtoken.Claims;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -50,8 +56,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticatedUser authenticatedUser;
     private final UserDetailInfoService userDetailInfoService;
+    private final String className = this.getClass().getName();
 
-    public AuthRes authenticate(AuthReq authReq) {
+    public AuthRes authenticate(AuthReq authReq, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         User user = userRepository.findByUsername(authReq.getUsername())
                 .orElseThrow(() -> new ResourceNotFoundException(Message.INVALID, "username"));
         validateUser(user);
@@ -66,7 +74,8 @@ public class AuthService {
     }
 
     @Transactional
-    public Long register(RegisterReq req) {
+    public Long register(RegisterReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         if (userRepository.existsByUsername(req.getUsername())) {
             throw new ResourceAlreadyExistsException("Username already exists");
         }
@@ -74,7 +83,7 @@ public class AuthService {
             throw new ResourceAlreadyExistsException("Email already exists");
         }
 
-        String roleCode = req.getRole() != null ? req.getRole() : "CUSTOMER";
+        String roleCode = req.getUserType() != null ? req.getUserType() : "CUSTOMER";
         UserType userType = UserType.valueOf(roleCode);
 
         User user = User.builder()
@@ -87,6 +96,15 @@ public class AuthService {
                 .status(UserStatus.ACTIVE.getCode())
                 .emailVerified(true)
                 .build();
+
+        if (userType == UserType.EVENT_ORGANIZER) {
+            if (req.getVerificationDocumentId() == null) {
+                throw new BadRequestException("Verification document is required for organizers");
+            }
+            user.setVerificationStatus(VerificationStatus.PENDING);
+            user.setVerificationDocumentId(req.getVerificationDocumentId());
+        }
+
         user = userRepository.save(user);
 
         Role role = roleRepository.findByRoleCode(roleCode)
@@ -98,7 +116,8 @@ public class AuthService {
         return user.getId();
     }
 
-    public AuthRes getTokenByRefreshToken(RefreshTokenReq req) {
+    public AuthRes getTokenByRefreshToken(RefreshTokenReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         Claims claims = jwtService.validateRefreshToken(req.getRefreshToken());
         User user = userRepository.findByUsername(claims.getSubject())
                 .orElseThrow(() -> new ResourceNotFoundException(Message.NOT_FOUND, "User"));
@@ -109,18 +128,22 @@ public class AuthService {
         return handleAuthentication(user, authentication);
     }
 
-    public void logout(String authHeader, LogoutReq req) {
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            jwtService.blacklistToken(authHeader.substring(7));
+    public boolean logout(LogoutReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        if (req.getBearerToken() != null) {
+            jwtService.blacklistToken(req.getBearerToken());
         }
-        if (req != null && req.getRefreshToken() != null && !req.getRefreshToken().isBlank()) {
-            try { jwtService.blacklistToken(req.getRefreshToken()); } catch (Exception ignored) {}
+        if (req.getRefreshToken() != null && !req.getRefreshToken().isBlank()) {
+            try {
+                jwtService.blacklistToken(req.getRefreshToken());
+            } catch (Exception ignored) {}
         }
+        return true;
     }
 
-    public boolean changePassword(ChangePasswordReq req) {
-        User user = userRepository.findById(authenticatedUser.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("User"));
+    public boolean changePassword(ChangePasswordReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, authenticatedUser.getId(),  "User");
         if (!passwordEncoder.matches(req.getPassword(), user.getPassword())) {
             throw new BadRequestException(Message.INVALID, "current password");
         }

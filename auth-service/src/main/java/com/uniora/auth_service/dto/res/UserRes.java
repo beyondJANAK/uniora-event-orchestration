@@ -21,7 +21,7 @@ public class UserRes {
     private String phoneNumber;
     private String userType;
     private String role;
-    private int status;
+    private String status;
     private boolean emailVerified;
     private LocalDateTime createdDate;
 }

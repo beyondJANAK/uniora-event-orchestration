@@ -18,5 +18,6 @@ public class RegisterReq {
     @NotBlank
     private String fullName;
     private String phoneNumber;
-    private String role;
+    private String userType;
+    private Long verificationDocumentId;
 }

@@ -1,8 +1,8 @@
 package com.uniora.auth_service.constants;
 
-public class ApiConstants {
-    public static final String API_VERSION = "/api/v1";
+import com.uniora.shared_library.constants.GlobalApiConstants;
 
+public class ApiConstants extends GlobalApiConstants {
     public static class Auth {
         public static final String LOGIN = "/login";
         public static final String REGISTER = "/register";
@@ -20,15 +20,13 @@ public class ApiConstants {
     public static class Admin {
         public static final String ADMIN_URL = API_VERSION + "/admin";
         public static final String USERS = "/users";
+        public static final String USER_BY_ID = USERS + Generic.FETCH_BY_ID;
+        public static final String DELETE_USER = USERS + "/{id}";
+        public static final String RESET_PASSWORD = USERS + "reset-password";
         public static final String CHANGE_ROLE = "/change-role";
-        public static final String TOGGLE_STATUS = "/toggle-status";
-        public static final String RESET_PASSWORD = "/reset-password";
-    }
-
-    public static class Generic {
-        public static final String FILTER = "/filter";
-        public static final String FETCH_BY_ID = "/{id}";
-        public static final String LIST = "/list";
-        public static final String DROPDOWN = "/dropdown";
+        public static final String TOGGLE_STATUS_USER_STATUS = USERS + "{id}/toggle-status";
+        public static final String ORGANIZERS = "/organizers";
+        public static final String ORGANIZER_BY_ID = ORGANIZERS + Generic.FETCH_BY_ID;
+        public static final String TOGGLE_ORGANIZERS_APPROVAL = ORGANIZERS + "/approval";
     }
 }

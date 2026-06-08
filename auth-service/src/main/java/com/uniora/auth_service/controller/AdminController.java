@@ -1,9 +1,14 @@
 package com.uniora.auth_service.controller;
 
 import com.uniora.auth_service.constants.ApiConstants;
-import com.uniora.auth_service.dto.res.UserRes;
+import com.uniora.auth_service.dto.req.ChangeRoleReq;
+import com.uniora.auth_service.dto.req.OrganizersFilterReq;
+import com.uniora.auth_service.dto.req.ResetPasswordReq;
+import com.uniora.auth_service.dto.req.ToggleOrganizerApprovalReq;
+import com.uniora.auth_service.dto.res.OrganizerVerificationRes;
 import com.uniora.auth_service.service.AdminUserService;
 import com.uniora.shared_library.base.controller.BaseController;
+import com.uniora.shared_library.constants.GlobalAppConstants;
 import com.uniora.shared_library.dto.req.GlobalApiReq;
 import com.uniora.shared_library.dto.req.SearchFilter;
 import com.uniora.shared_library.dto.res.GlobalApiRes;
@@ -15,13 +20,11 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
-import java.util.Map;
 
 @RequiredArgsConstructor
 @RestController
@@ -29,40 +32,74 @@ import java.util.Map;
 public class AdminController extends BaseController {
     private final AdminUserService adminUserService;
 
-    @GetMapping(ApiConstants.Admin.USERS)
-    public ResponseEntity<GlobalApiRes<List<UserRes>>> getAllUsers(@Valid @RequestBody GlobalApiReq<SearchFilter> req) {
-        return ResponseEntity.ok(successResponse(adminUserService.getAllUsers(req.getData()), Message.SUCCESS, "Users fetched"));
+    @PostMapping(ApiConstants.Admin.USERS)
+    public ResponseEntity<GlobalApiRes<?>> getAllUsers(@Valid @RequestBody GlobalApiReq<SearchFilter> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.getAllUsers(req.getData(), urn),
+                        Message.SUCCESS, "Users fetched"));
     }
 
-    @GetMapping(ApiConstants.Admin.USERS + "/{id}")
-    public ResponseEntity<GlobalApiRes<UserRes>> getUser(@PathVariable Long id) {
-        return ResponseEntity.ok(successResponse(adminUserService.getUserById(id), Message.SUCCESS, "User fetched"));
+    @GetMapping(ApiConstants.Admin.USER_BY_ID)
+    public ResponseEntity<GlobalApiRes<?>> getUser(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.getUserById(id, urn),
+                        Message.SUCCESS, "User fetched"));
     }
 
-    @PatchMapping(ApiConstants.Admin.USERS + "/{id}" + ApiConstants.Admin.CHANGE_ROLE)
-    public ResponseEntity<GlobalApiRes<String>> changeRole(
-            @PathVariable Long id, @RequestBody Map<String, String> body) {
-        adminUserService.changeUserRole(id, body.get("role"));
-        return ResponseEntity.ok(successResponse("Role updated", Message.UPDATE, "Role"));
+    @PatchMapping(ApiConstants.Admin.CHANGE_ROLE)
+    public ResponseEntity<GlobalApiRes<?>> changeRole(@Valid @RequestBody GlobalApiReq<ChangeRoleReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.changeUserRole(req.getData(), urn),
+                        Message.UPDATE, "Role"));
     }
 
-    @PatchMapping(ApiConstants.Admin.USERS + "/{id}" + ApiConstants.Admin.TOGGLE_STATUS)
-    public ResponseEntity<GlobalApiRes<String>> toggleStatus(
-            @PathVariable Long id, @RequestBody Map<String, Boolean> body) {
-        adminUserService.toggleUserStatus(id, body.get("enabled"));
-        return ResponseEntity.ok(successResponse("Status updated", Message.UPDATE, "Status"));
+    @PatchMapping(ApiConstants.Admin.TOGGLE_STATUS_USER_STATUS)
+    public ResponseEntity<GlobalApiRes<?>> toggleStatus(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.toggleUserStatus(id, urn),
+                        Message.UPDATE, "Status"));
     }
 
-    @DeleteMapping(ApiConstants.Admin.USERS + "/{id}")
-    public ResponseEntity<GlobalApiRes<String>> deleteUser(@PathVariable Long id) {
-        adminUserService.deleteUser(id);
-        return ResponseEntity.ok(successResponse("User deleted", Message.DELETED, "User"));
+    @DeleteMapping(ApiConstants.Admin.DELETE_USER)
+    public ResponseEntity<GlobalApiRes<?>> deleteUser(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.deleteUser(id, urn),
+                        Message.DELETED, "User"));
     }
 
-    @PatchMapping(ApiConstants.Admin.USERS + "/{id}" + ApiConstants.Admin.RESET_PASSWORD)
-    public ResponseEntity<GlobalApiRes<String>> resetPassword(
-            @PathVariable Long id, @RequestBody Map<String, String> body) {
-        adminUserService.resetPassword(id, body.get("password"));
-        return ResponseEntity.ok(successResponse("Password reset", Message.UPDATE, "Password"));
+    @PatchMapping(ApiConstants.Admin.RESET_PASSWORD)
+    public ResponseEntity<GlobalApiRes<?>> resetPassword(@Valid @RequestBody GlobalApiReq<ResetPasswordReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.resetPassword(req.getData(), urn),
+                        Message.UPDATE, "Password"));
+    }
+
+    @PostMapping(ApiConstants.Admin.ORGANIZERS)
+    public ResponseEntity<GlobalApiRes<?>> fetchAllOrganizers(@Valid @RequestBody GlobalApiReq<OrganizersFilterReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.fetchAllOrganizers(req.getData(), urn),
+                        Message.SUCCESS, "Organizers fetched"));
+    }
+
+    @GetMapping(ApiConstants.Admin.ORGANIZER_BY_ID)
+    public ResponseEntity<GlobalApiRes<OrganizerVerificationRes>> getVerificationDetails(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(adminUserService.getOrganizerVerification(id, urn),
+                        Message.SUCCESS, "Verification details fetched"));
+    }
+
+    @PostMapping(ApiConstants.Admin.TOGGLE_ORGANIZERS_APPROVAL)
+    public ResponseEntity<GlobalApiRes<?>> toggleOrganizerApproval(@Valid @RequestBody GlobalApiReq<ToggleOrganizerApprovalReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.toggleOrganizerApproval(req.getData(), urn),
+                        Message.UPDATE, "Organizer"));
     }
 }

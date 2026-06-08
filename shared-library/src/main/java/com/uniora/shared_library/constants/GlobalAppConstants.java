@@ -1,6 +1,6 @@
 package com.uniora.shared_library.constants;
 
-public class AppConstants {
+public class GlobalAppConstants {
 
     public static final String HEADER_NAME_URN = "URN";
     public static final String PARAM_NAME_ID = "id";

@@ -6,7 +6,6 @@ import con.uniora.objectstorage.dto.request.FileUploadReq;
 import con.uniora.objectstorage.dto.response.FileUploadRes;
 import con.uniora.objectstorage.dto.response.FileUrlRes;
 import con.uniora.objectstorage.service.FileService;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.net.URLConnection;
 import java.util.List;
 import java.util.Map;

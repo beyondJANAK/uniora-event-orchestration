@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/auth-service/src/main/java/com/uniora/auth_service/mapper/UserMapper.java" value="d4685695-f4f6-48bb-b1c2-6645b5448776" />
     <file url="file://$PROJECT_DIR$/auth-service/src/main/java/com/uniora/auth_service/repo/UserRepository.java" value="d4685695-f4f6-48bb-b1c2-6645b5448776" />
   </component>
 </project>
