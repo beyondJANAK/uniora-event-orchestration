@@ -49,6 +49,46 @@ services:
       timeout: 5s
       retries: 5
 
+  # ─── Eureka Service Registry ───
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    container_name: uniora-eureka
+    ports:
+      - "8761:8761"
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+#  # ─── Spring Cloud Config Server ───
+#  config-server:
+#    build:
+#      context: ./config-server
+#      dockerfile: Dockerfile
+#    container_name: uniora-config
+#    ports:
+#      - "8888:8888"
+#    environment:
+#      EUREKA_HOST: eureka-server
+#      EUREKA_PORT: 8761
+#    depends_on:
+#      eureka-server:
+#        condition: service_healthy
+#    networks:
+#      - uniora-network
+#    healthcheck:
+#      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/actuator/health || exit 1"]
+#      interval: 15s
+#      timeout: 5s
+#      retries: 10
+#      start_period: 40s
+
 volumes:
   postgres_data:
   minio_data:

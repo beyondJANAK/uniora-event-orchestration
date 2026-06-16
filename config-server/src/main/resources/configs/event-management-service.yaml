@@ -1,0 +1,30 @@
+server:
+  port: 8094
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/uniora_db
+    username: uniora_admin
+    password: uniora@123
+    hikari:
+      pool-name: Hikari-uniora-auth
+      maximum-pool-size: 50
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 1000MB
+      file-size-threshold: 3MB
+  data:
+    redis:
+      host: localhost
+      port: 6379

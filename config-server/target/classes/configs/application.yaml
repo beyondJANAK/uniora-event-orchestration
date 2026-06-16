@@ -1,0 +1,52 @@
+# ════════════════════════════════════════════════════════════════════════════
+#  Shared configuration — loaded by ALL services from Config Server
+#  Override any value in the service-specific file (e.g. auth-service.yaml)
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── JWT ─────────────────────────────────────────────────────────────────────
+# Used by shared-library JwtService (auth-service + any service that validates tokens)
+# Keys must be Base64-encoded and at least 256 bits (32 bytes) for HS256.
+# REPLACE THESE with securely generated values in production.
+
+jwt:
+  access-expiry: ${EXPIRY_TIME:3600000}
+  refresh-expiry: ${REFRESH_EXPIRY:86400000}
+  secret-key: ${SECRET_KEY:5DNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c58=}
+  refresh-key: ${REFRESH_KEY:7HNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c99=}
+  issuer: uniora
+
+# ── Eureka Client ────────────────────────────────────────────────────────────
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka
+    fetch-registry: true
+    register-with-eureka: true
+    registry-fetch-interval-seconds: 10
+  instance:
+    preferIpAddress: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+# ── Redis ────────────────────────────────────────────────────────────────────
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+# ── Security ─────────────────────────────────────────────────────────────────
+# Default: JWT security enabled. Override with false in gateway.yaml.
+security:
+  jwt:
+    enabled: true
+
+# ── Actuator ─────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh
+  endpoint:
+    health:
+      show-details: always
