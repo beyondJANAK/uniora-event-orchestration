@@ -1,11 +1,23 @@
 server:
   port: 8092
 
+security:
+  jwt:
+    enabled: false
+
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_URL:localhost}:${DB_PORT:5432}/${DB_NAME:uniora_db}
-    username: ${DB_USERNAME:uniora_admin}
-    password: ${DB_PASSWORD:uniora@123}
+    url: jdbc:postgresql://localhost:5432/uniora_db
+    username: uniora_admin
+    password: uniora@123
+    hikari:
+      pool-name: Hikari-uniora-auth
+      maximum-pool-size: 50
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
   jpa:
     hibernate:
       ddl-auto: update
@@ -18,17 +30,17 @@ spring:
       file-size-threshold: 3MB
 
 minio:
-  url: http://${MINIO_HOST:127.0.0.1}:${MINIO_PORT:9000}
-  access-key: ${MINIO_ACCESS_KEY:minio_admin}
-  secret-key: ${MINIO_SECRET_KEY:minio@123}
-  bucket: ${MINIO_BUCKET:uniora-bucket}
+  url: http://localhost:9000
+  access-key: minio_admin
+  secret-key: minio@123
+  bucket: uniora-bucket
   path: files/
   presigned-expiration: 1800
 
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka
+      defaultZone: http://localhost:8761/eureka
     fetch-registry: true
     register-with-eureka: true
     registry-fetch-interval-seconds: 10

@@ -18,12 +18,15 @@ spring:
 
 eureka:
   client:
-    service-url:
-      defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka
     fetch-registry: true
     register-with-eureka: true
+    registry-fetch-interval-seconds: 10
   instance:
-    prefer-ip-address: true
+    preferIpAddress: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
 
 management:
   endpoints:

@@ -1,6 +1,10 @@
 server:
   port: 8092
 
+security:
+  jwt:
+    enabled: false
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/uniora_db
