@@ -49,6 +49,26 @@ services:
       timeout: 5s
       retries: 5
 
+  # ─── RabbitMQ ───
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: uniora-rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: uniora-rabbit
+      RABBITMQ_DEFAULT_PASS: uniora@123
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # ─── Eureka Service Registry ───
   eureka-server:
     build:
@@ -92,6 +112,7 @@ services:
 volumes:
   postgres_data:
   minio_data:
+  rabbitmq_data:
 
 networks:
   uniora-network:

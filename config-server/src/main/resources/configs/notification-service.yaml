@@ -7,8 +7,8 @@ spring:
     username: uniora_admin
     password: uniora@123
     hikari:
-      pool-name: Hikari-uniora-auth
-      maximum-pool-size: 50
+      pool-name: Hikari-uniora-notification
+      maximum-pool-size: 20
       minimum-idle: 5
       idle-timeout: 30000
       max-lifetime: 1800000
@@ -19,12 +19,42 @@ spring:
       ddl-auto: update
     show-sql: true
     open-in-view: false
-  servlet:
-    multipart:
-      max-file-size: 100MB
-      max-request-size: 1000MB
-      file-size-threshold: 3MB
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: uniora-rabbit
+    password: uniora@123
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
+          multiplier: 2.0
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: no.reply.uniora@gmail.com
+    password: mhad wbph zunp hftn
+    from: no.reply.uniora@gmail.com
+    from-name: Uniora
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
   data:
     redis:
       host: localhost
       port: 6379
+
+services:
+  auth-service:
+    url: http://localhost:8090
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true

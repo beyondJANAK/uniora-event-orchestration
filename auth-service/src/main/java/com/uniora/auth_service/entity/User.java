@@ -63,11 +63,8 @@ public class User extends AuditActiveEntity {
     @Column(name = "is_email_verified", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private boolean emailVerified;
 
-    @Column(name = "keycloak_id")
-    private String keycloakId;
-
-    @Column(name = "profile_image_url")
-    private String profileImageUrl;
+    @Column(name = "profile_image_id")
+    private Long profileImageId;
 
     @Transient
     private List<Role> roleList;

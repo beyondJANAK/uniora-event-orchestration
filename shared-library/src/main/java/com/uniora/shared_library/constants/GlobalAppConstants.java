@@ -15,8 +15,10 @@ public class GlobalAppConstants {
             "/swagger-ui/**", "/swagger-ui.html",
             "/api/v1/login", "/api/v1/register",
             "/api/v1/refresh-token", "/api/v1/forgot-password",
-            "/api/v1/set-password",
+            "/api/v1/set-password", "/api/v1/verify-email",
             "/public/api/v1/**",
+            "/api/v1/internal/**",
+            "/api/v1/files/**",
             "/actuator/health",
             "/public/**",
             "/error"

@@ -1,0 +1,49 @@
+package com.uniora.notification_service.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class EmailService {
+
+    private final JavaMailSender mailSender;
+
+    @Value("${spring.mail.from:no-reply@uniora.com}")
+    private String fromEmail;
+
+    @Value("${spring.mail.from-name:Uniora}")
+    private String fromName;
+
+    public void sendEmail(String toEmail, String subject, String bodyHtml) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            helper.setText(buildEmailHtml(bodyHtml), true);
+            mailSender.send(message);
+        } catch (MessagingException | IOException e) {
+            log.error("Failed to send email to {}: {}", toEmail, e.getMessage());
+            throw new RuntimeException("Email delivery failed: " + e.getMessage(), e);
+        }
+    }
+
+    public String buildEmailHtml(String bodyContent) throws IOException {
+        ClassPathResource resource = new ClassPathResource("templates/email-base.html");
+        String baseTemplate = resource.getContentAsString(StandardCharsets.UTF_8);
+        return baseTemplate.replace("{{BODY_CONTENT}}", bodyContent);
+    }
+}

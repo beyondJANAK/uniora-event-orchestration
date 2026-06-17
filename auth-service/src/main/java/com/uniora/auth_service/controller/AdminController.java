@@ -2,9 +2,11 @@ package com.uniora.auth_service.controller;
 
 import com.uniora.auth_service.constants.ApiConstants;
 import com.uniora.auth_service.dto.req.ChangeRoleReq;
+import com.uniora.auth_service.dto.req.CreateUserReq;
 import com.uniora.auth_service.dto.req.OrganizersFilterReq;
 import com.uniora.auth_service.dto.req.ResetPasswordReq;
 import com.uniora.auth_service.dto.req.ToggleOrganizerApprovalReq;
+import com.uniora.auth_service.dto.req.UserDropdownFilterReq;
 import com.uniora.auth_service.dto.res.OrganizerVerificationRes;
 import com.uniora.auth_service.service.AdminUserService;
 import com.uniora.shared_library.base.controller.BaseController;
@@ -38,6 +40,14 @@ public class AdminController extends BaseController {
                 successResponse(
                         adminUserService.getAllUsers(req.getData(), urn),
                         Message.SUCCESS, "Users fetched"));
+    }
+
+    @PostMapping(ApiConstants.Admin.USERS_DROPDOWN)
+    public ResponseEntity<GlobalApiRes<?>> getUsersDropdown(@RequestBody GlobalApiReq<UserDropdownFilterReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.getUsersDropdown(req.getData(), urn),
+                        Message.SUCCESS, "Users dropdown"));
     }
 
     @GetMapping(ApiConstants.Admin.USER_BY_ID)
@@ -101,5 +111,13 @@ public class AdminController extends BaseController {
                 successResponse(
                         adminUserService.toggleOrganizerApproval(req.getData(), urn),
                         Message.UPDATE, "Organizer"));
+    }
+
+    @PostMapping(ApiConstants.Admin.CREATE_USER)
+    public ResponseEntity<GlobalApiRes<?>> createUser(@Valid @RequestBody GlobalApiReq<CreateUserReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminUserService.createUser(req.getData(), urn),
+                        Message.SAVE, "User"));
     }
 }
