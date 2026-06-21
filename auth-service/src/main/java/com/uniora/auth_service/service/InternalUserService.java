@@ -3,6 +3,7 @@ package com.uniora.auth_service.service;
 import com.uniora.auth_service.dto.res.UserInternalRes;
 import com.uniora.auth_service.entity.User;
 import com.uniora.auth_service.enums.LinkKind;
+import com.uniora.auth_service.enums.user.UserStatus;
 import com.uniora.auth_service.repo.UserRepository;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.utils.EntityLookupUtil;
@@ -22,11 +23,26 @@ public class InternalUserService {
 
     public UserInternalRes getUserById(Long id) {
         User user = EntityLookupUtil.findByIdOrThrow(userRepository, id, "User");
+        return toRes(user);
+    }
+
+    public UserInternalRes searchByEmailOrPhone(String query) {
+        return userRepository.findByEmail(query)
+                .or(() -> userRepository.findByPhoneNumber(query))
+                .map(this::toRes)
+                .orElse(null);
+    }
+
+    private UserInternalRes toRes(User user) {
         return UserInternalRes.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .username(user.getUsername())
+                .phoneNumber(user.getPhoneNumber())
+                .userType(user.getUserType().name())
+                .verificationStatus(user.getVerificationStatus() != null ? user.getVerificationStatus().name() : null)
+                .active(user.getStatus() == UserStatus.ACTIVE.getCode())
                 .build();
     }
 

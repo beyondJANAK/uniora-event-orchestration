@@ -35,4 +35,12 @@ public class InternalController extends BaseController {
                         internalUserService.generateActivationLink(id, kind),
                         Message.SUCCESS, "Link"));
     }
+
+    @GetMapping("/users/search")
+    public ResponseEntity<GlobalApiRes<UserInternalRes>> searchUser(@RequestParam String query) {
+        return ResponseEntity.ok(
+                successResponse(
+                        internalUserService.searchByEmailOrPhone(query),
+                        Message.SUCCESS, "User"));
+    }
 }

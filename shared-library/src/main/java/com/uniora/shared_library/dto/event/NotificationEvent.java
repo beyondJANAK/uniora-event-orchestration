@@ -18,6 +18,9 @@ import java.util.Set;
 @NoArgsConstructor
 public class NotificationEvent {
     private Long userId;
+    // Used instead of userId when the recipient has no auth-service account (e.g. event staff with no login).
+    private String recipientEmail;
+    private String recipientName;
     private NotificationTemplateName templateName;
     private Set<NotificationChannel> channels;
     private Map<String, String> variables;

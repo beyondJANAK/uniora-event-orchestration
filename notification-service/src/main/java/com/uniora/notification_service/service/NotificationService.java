@@ -62,14 +62,26 @@ public class NotificationService {
     public void processNotificationEvent(NotificationEvent event) {
         log.info("Processing notification event for userId={} templateName={}", event.getUserId(), event.getTemplateName());
 
-        UserInfoRes userInfo = fetchUserInfo(event.getUserId());
+        String recipientEmail;
+        String recipientName;
+        if (event.getUserId() != null) {
+            UserInfoRes userInfo = fetchUserInfo(event.getUserId());
+            recipientEmail = userInfo.getEmail();
+            recipientName = userInfo.getFullName();
+        } else {
+            recipientEmail = event.getRecipientEmail();
+            recipientName = event.getRecipientName();
+            if (recipientEmail == null || recipientEmail.isBlank()) {
+                throw new ResourceNotFoundException("Notification event has no userId and no recipientEmail");
+            }
+        }
 
         // userName/userEmail and any link-style variables (resetLink, verifyLink, setPasswordLink) are always
         // system-derived — never trust caller-supplied values for these, since the caller (e.g. an admin manually
         // sending a notification) cannot legitimately know another user's password/email-verification link.
         Map<String, String> variables = event.getVariables() != null ? new HashMap<>(event.getVariables()) : new HashMap<>();
-        variables.put("userName", userInfo.getFullName());
-        variables.put("userEmail", userInfo.getEmail());
+        variables.put("userName", recipientName);
+        variables.put("userEmail", recipientEmail);
 
         NotificationTemplate template = null;
         if (event.getTemplateName() != null) {
@@ -78,6 +90,10 @@ public class NotificationService {
             for (String varName : parseVariableNames(template.getVariables())) {
                 String linkKind = SYSTEM_LINK_VARIABLES.get(varName);
                 if (linkKind != null) {
+                    if (event.getUserId() == null) {
+                        throw new com.uniora.shared_library.exception.BadRequestException(
+                                "Cannot resolve system link variable '" + varName + "' without a userId");
+                    }
                     variables.put(varName, fetchActivationLink(event.getUserId(), linkKind));
                 }
             }
@@ -89,12 +105,12 @@ public class NotificationService {
         }
 
         for (NotificationChannel channel : channels) {
-            dispatchChannel(channel, template, event, userInfo, variables);
+            dispatchChannel(channel, template, event, recipientEmail, variables);
         }
     }
 
     private void dispatchChannel(NotificationChannel channel, NotificationTemplate template, NotificationEvent event,
-                                  UserInfoRes userInfo, Map<String, String> variables) {
+                                  String recipientEmail, Map<String, String> variables) {
         String rawSubject = null;
         String rawBody;
         if (template != null) {
@@ -115,6 +131,7 @@ public class NotificationService {
 
         NotificationLog notificationLog = NotificationLog.builder()
                 .userId(event.getUserId())
+                .recipientEmail(recipientEmail)
                 .template(template)
                 .type(channel)
                 .status(NotificationStatus.PENDING)
@@ -125,7 +142,12 @@ public class NotificationService {
         notificationLog = notificationLogRepository.save(notificationLog);
 
         if (channel == NotificationChannel.EMAIL) {
-            dispatchEmail(notificationLog, userInfo.getEmail(), resolvedSubject, resolvedBody);
+            dispatchEmail(notificationLog, recipientEmail, resolvedSubject, resolvedBody);
+        } else if (event.getUserId() == null) {
+            log.warn("Skipping IN_APP notification for recipientEmail={}: no userId to attach it to", recipientEmail);
+            notificationLog.setStatus(NotificationStatus.FAILED);
+            notificationLog.setErrorMessage("IN_APP channel requires a userId");
+            notificationLogRepository.save(notificationLog);
         } else {
             notificationLog.setStatus(NotificationStatus.SENT);
             notificationLogRepository.save(notificationLog);
@@ -156,7 +178,7 @@ public class NotificationService {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         NotificationLog notification = EntityLookupUtil.findByIdOrThrow(notificationLogRepository, notificationId, "Notification");
         Long userId = authenticatedUser.getId();
-        if (!notification.getUserId().equals(userId)) {
+        if (notification.getUserId() == null || !notification.getUserId().equals(userId)) {
             throw new com.uniora.shared_library.exception.AccessDeniedException("Access denied");
         }
         notification.setStatus(NotificationStatus.READ);

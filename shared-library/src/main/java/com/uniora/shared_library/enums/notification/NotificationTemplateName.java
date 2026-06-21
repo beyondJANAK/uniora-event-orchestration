@@ -3,5 +3,6 @@ package com.uniora.shared_library.enums.notification;
 public enum NotificationTemplateName {
     FORGOT_PASSWORD,
     WELCOME_VERIFY_EMAIL,
-    WELCOME_SET_PASSWORD
+    WELCOME_SET_PASSWORD,
+    STAFF_INVITATION
 }

@@ -37,8 +37,12 @@ public class NotificationLog extends AuditActiveEntity {
     @GeneratedValue(generator = "notif_log_seq_gen", strategy = GenerationType.SEQUENCE)
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
+    // Null when the recipient has no auth-service account (e.g. event staff invited by email only).
+    @Column(name = "user_id")
     private Long userId;
+
+    @Column(name = "recipient_email")
+    private String recipientEmail;
 
     // Null for ad-hoc/custom-message sends that aren't based on a stored template.
     @ManyToOne(fetch = FetchType.LAZY)

@@ -16,4 +16,8 @@ public class UserInternalRes {
     private String email;
     private String fullName;
     private String username;
+    private String phoneNumber;
+    private String userType;
+    private String verificationStatus;
+    private boolean active;
 }

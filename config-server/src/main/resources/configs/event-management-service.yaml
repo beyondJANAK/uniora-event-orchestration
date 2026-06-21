@@ -7,7 +7,7 @@ spring:
     username: uniora_admin
     password: uniora@123
     hikari:
-      pool-name: Hikari-uniora-auth
+      pool-name: Hikari-uniora-event
       maximum-pool-size: 50
       minimum-idle: 5
       idle-timeout: 30000
@@ -28,3 +28,17 @@ spring:
     redis:
       host: localhost
       port: 6379
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: uniora-rabbit
+    password: uniora@123
+
+app:
+  frontend-url: http://localhost:3000
+
+services:
+  auth-service:
+    url: http://localhost:8090
+  object-storage-service:
+    url: http://localhost:8092

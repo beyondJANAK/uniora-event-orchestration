@@ -1,0 +1,232 @@
+package com.uniora.ems.service;
+
+import com.uniora.ems.client.AuthServiceClient;
+import com.uniora.ems.dto.req.CancelEventReq;
+import com.uniora.ems.dto.req.EventReq;
+import com.uniora.ems.dto.req.MyEventsFilterReq;
+import com.uniora.ems.dto.res.AuthUserRes;
+import com.uniora.ems.dto.res.EventListRes;
+import com.uniora.ems.dto.res.EventRes;
+import com.uniora.ems.entity.Event;
+import com.uniora.ems.entity.EventTag;
+import com.uniora.ems.entity.Venue;
+import com.uniora.ems.enums.EventStatus;
+import com.uniora.ems.mapper.EventMapper;
+import com.uniora.ems.repo.CurrencyRepository;
+import com.uniora.ems.repo.EventCategoryRepository;
+import com.uniora.ems.repo.EventRepository;
+import com.uniora.ems.repo.EventTagRepository;
+import com.uniora.ems.repo.EventTypeRepository;
+import com.uniora.ems.repo.VenueRepository;
+import com.uniora.shared_library.config.auditing.AuthenticatedUser;
+import com.uniora.shared_library.constants.GlobalAppConstants;
+import com.uniora.shared_library.dto.res.PaginatedRes;
+import com.uniora.shared_library.exception.AccessDeniedException;
+import com.uniora.shared_library.exception.BadRequestException;
+import com.uniora.shared_library.exception.ResourceNotFoundException;
+import com.uniora.shared_library.utils.EntityLookupUtil;
+import com.uniora.shared_library.utils.common.AppUtil;
+import com.uniora.shared_library.utils.common.LOG;
+import com.uniora.shared_library.utils.common.NullAwareBeanUtils;
+import com.uniora.shared_library.utils.handler.PaginatedResHandler;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class EventService {
+
+    private final EventRepository eventRepository;
+    private final EventTagRepository eventTagRepository;
+    private final EventMapper eventMapper;
+    private final EventTypeRepository eventTypeRepository;
+    private final EventCategoryRepository eventCategoryRepository;
+    private final VenueRepository venueRepository;
+    private final CurrencyRepository currencyRepository;
+    private final TicketTypeService ticketTypeService;
+    private final AuthServiceClient authServiceClient;
+    private final NullAwareBeanUtils nullAwareBeanUtils;
+    private final AuthenticatedUser authenticatedUser;
+    private final String className = this.getClass().getName();
+
+    @Transactional
+    public Long saveEvent(EventReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        validateDates(req);
+        EntityLookupUtil.findByIdOrThrow(eventTypeRepository, req.getEventTypeId(), "Event type");
+        EntityLookupUtil.findByIdOrThrow(eventCategoryRepository, req.getCategoryId(), "Event category");
+        assertVenueOwnership(req.getVenueId());
+        if (req.getCurrencyId() != null) {
+            EntityLookupUtil.findByIdOrThrow(currencyRepository, req.getCurrencyId(), "Currency");
+        }
+
+        Event event;
+        boolean isCreate = req.getId() == null;
+        if (isCreate) {
+            assertCanCreateEvents();
+            event = new Event();
+            event.setOrganizerId(authenticatedUser.getId());
+            event.setStatus(EventStatus.DRAFT);
+            event.setSlug(generateSlug(req.getTitle()));
+        } else {
+            event = EntityLookupUtil.findByIdOrThrow(eventRepository, req.getId(), "Event");
+            assertOwnership(event);
+            assertNotTerminal(event);
+            if (event.getStatus() == EventStatus.DRAFT && !event.getTitle().equals(req.getTitle())) {
+                event.setSlug(generateSlug(req.getTitle()));
+            }
+        }
+
+        // copyNonNullProperties handles every matching-named/typed field (title, description,
+        // dates/times, isFree/isPublic, FK ids, etc.); status/slug/organizerId/totalBooked/
+        // totalCheckedIn have no equivalent on EventReq so they're untouched by the copy.
+        nullAwareBeanUtils.copyNonNullProperties(req, event);
+        event = eventRepository.save(event);
+
+        eventTagRepository.deleteByEventId(event.getId());
+        saveTags(event.getId(), req.getTags());
+
+        if (isCreate && event.isFree()) {
+            ticketTypeService.createFreeEntryTicketType(event.getId(), event.getMaxCapacity());
+        }
+        return event.getId();
+    }
+
+    public Long deleteEvent(Long id, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, id, "Event");
+        assertOwnership(event);
+        if (event.getStatus() != EventStatus.DRAFT) {
+            throw new BadRequestException("Only draft events can be deleted");
+        }
+        eventRepository.deleteById(id);
+        return id;
+    }
+
+    public EventRes getEventById(Long id, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        EventRes res = eventMapper.findDetailById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+        if (!res.getOrganizerId().equals(authenticatedUser.getId())) {
+            throw new AccessDeniedException("You can only view your own events");
+        }
+        res.setTags(eventTagRepository.findByEventId(id).stream().map(EventTag::getTagName).toList());
+        return res;
+    }
+
+    public PaginatedRes<EventListRes> getMyEvents(MyEventsFilterReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        return PaginatedResHandler.getPaginatedData(
+                eventMapper.getMyEvents(authenticatedUser.getId(), req.getSearchValue(), req.getStatus(), req.getPagination()));
+    }
+
+    @Transactional
+    public Long publishEvent(Long id, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, id, "Event");
+        assertOwnership(event);
+        if (event.getStatus() != EventStatus.DRAFT) {
+            throw new BadRequestException("Only draft events can be published");
+        }
+        if (event.getCoverImageId() == null) {
+            throw new BadRequestException("Cover image is required to publish an event");
+        }
+        if (event.getVenueId() == null) {
+            throw new BadRequestException("Venue is required to publish an event");
+        }
+        if (ticketTypeService.countActiveTicketTypes(id) < 1) {
+            throw new BadRequestException("At least one ticket type is required to publish an event");
+        }
+        event.setStatus(EventStatus.PUBLISHED);
+        return eventRepository.save(event).getId();
+    }
+
+    @Transactional
+    public Long cancelEvent(Long id, CancelEventReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, id, "Event");
+        assertOwnership(event);
+        assertNotTerminal(event);
+        event.setStatus(EventStatus.CANCELLED);
+        event.setCancellationReason(req.getReason());
+        event.setCancelledAt(LocalDateTime.now());
+        return eventRepository.save(event).getId();
+    }
+
+    private void saveTags(Long eventId, List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return;
+        }
+        tags.stream()
+                .filter(tag -> tag != null && !tag.isBlank())
+                .map(String::trim)
+                .distinct()
+                .forEach(tag -> eventTagRepository.save(EventTag.builder().eventId(eventId).tagName(tag).build()));
+    }
+
+    private void assertCanCreateEvents() {
+        if (!"EVENT_ORGANIZER".equals(authenticatedUser.getUserType())) {
+            throw new AccessDeniedException("Only event organizers can create events");
+        }
+        AuthUserRes user = authServiceClient.getUserById(authenticatedUser.getId());
+        if (user == null || !"VERIFIED".equals(user.getVerificationStatus())) {
+            throw new AccessDeniedException("Your organizer account must be verified before creating events");
+        }
+    }
+
+    private void assertVenueOwnership(Long venueId) {
+        if (venueId == null) {
+            return;
+        }
+        Venue venue = EntityLookupUtil.findByIdOrThrow(venueRepository, venueId, "Venue");
+        if (!venue.getOrganizerId().equals(authenticatedUser.getId())) {
+            throw new AccessDeniedException("You can only use your own venues");
+        }
+    }
+
+    private void assertOwnership(Event event) {
+        if (!event.getOrganizerId().equals(authenticatedUser.getId())) {
+            throw new AccessDeniedException("You can only manage your own events");
+        }
+    }
+
+    private void assertNotTerminal(Event event) {
+        if (event.getStatus() == EventStatus.CANCELLED || event.getStatus() == EventStatus.COMPLETED) {
+            throw new BadRequestException("Cannot modify a " + event.getStatus().name().toLowerCase() + " event");
+        }
+    }
+
+    private void validateDates(EventReq req) {
+        if (req.getEndDate().isBefore(req.getStartDate())) {
+            throw new BadRequestException("End date must be on or after start date");
+        }
+        if (req.getEndDate().isEqual(req.getStartDate()) && !req.getEndTime().isAfter(req.getStartTime())) {
+            throw new BadRequestException("End time must be after start time for single-day events");
+        }
+        if (req.getRegistrationOpensAt() != null) {
+            LocalDateTime eventStart = LocalDateTime.of(req.getStartDate(), req.getStartTime());
+            if (!req.getRegistrationOpensAt().isBefore(eventStart)) {
+                throw new BadRequestException("Registration must open before the event starts");
+            }
+        }
+    }
+
+    private String generateSlug(String title) {
+        String base = title.toLowerCase().trim()
+                .replaceAll("[^a-z0-9\\s-]", "")
+                .replaceAll("[\\s-]+", "-");
+        if (base.isBlank()) {
+            base = "event";
+        }
+        String slug = base;
+        while (eventRepository.existsBySlug(slug)) {
+            slug = base + "-" + UUID.randomUUID().toString().substring(0, 4);
+        }
+        return slug;
+    }
+}
