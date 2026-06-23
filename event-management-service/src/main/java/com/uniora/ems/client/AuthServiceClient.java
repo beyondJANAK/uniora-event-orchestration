@@ -9,9 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,19 +27,6 @@ public class AuthServiceClient {
             return response != null ? response.getData() : null;
         } catch (Exception e) {
             log.error("Failed to fetch user info for userId={}: {}", id, e.getMessage());
-            return null;
-        }
-    }
-
-    public AuthUserRes searchByEmailOrPhone(String query) {
-        try {
-            String url = authServiceUrl + "/api/v1/internal/users/search?query=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
-            GlobalApiRes<AuthUserRes> response = monoWebClient
-                    .doGet(new ParameterizedTypeReference<GlobalApiRes<AuthUserRes>>() {}, url)
-                    .block();
-            return response != null ? response.getData() : null;
-        } catch (Exception e) {
-            log.error("Failed to search user by query={}: {}", query, e.getMessage());
             return null;
         }
     }

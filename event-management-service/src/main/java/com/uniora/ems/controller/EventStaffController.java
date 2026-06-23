@@ -4,6 +4,8 @@ import com.uniora.ems.constants.ApiConstants;
 import com.uniora.ems.dto.req.EventStaffReq;
 import com.uniora.ems.dto.req.RemoveStaffReq;
 import com.uniora.ems.dto.req.SearchStaffUserReq;
+import com.uniora.ems.dto.req.UpdateAssignmentDatesReq;
+import com.uniora.ems.dto.req.UpdateAssignmentRoleReq;
 import com.uniora.ems.service.EventStaffService;
 import com.uniora.shared_library.base.controller.BaseController;
 import com.uniora.shared_library.constants.GlobalAppConstants;
@@ -67,6 +69,22 @@ public class EventStaffController extends BaseController {
                 successResponse(
                         eventStaffService.resendInvitation(eventId, id, urn),
                         Message.SUCCESS, "Invitation resent"));
+    }
+
+    @PatchMapping(ApiConstants.Staff.UPDATE_DATES)
+    public ResponseEntity<GlobalApiRes<?>> updateAssignmentDates(@PathVariable Long eventId, @PathVariable Long id, @RequestBody GlobalApiReq<UpdateAssignmentDatesReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        eventStaffService.updateAssignmentDates(eventId, id, req.getData(), urn),
+                        Message.UPDATE, "Assignment dates"));
+    }
+
+    @PatchMapping(ApiConstants.Staff.UPDATE_ROLE)
+    public ResponseEntity<GlobalApiRes<?>> updateAssignmentRole(@PathVariable Long eventId, @PathVariable Long id, @Valid @RequestBody GlobalApiReq<UpdateAssignmentRoleReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        eventStaffService.updateAssignmentRole(eventId, id, req.getData(), urn),
+                        Message.UPDATE, "Assignment role"));
     }
 
     @PostMapping(ApiConstants.Staff.SEARCH_USER)

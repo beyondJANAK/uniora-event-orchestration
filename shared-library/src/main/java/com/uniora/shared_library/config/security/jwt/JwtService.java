@@ -72,6 +72,24 @@ public class JwtService {
                 .compact();
     }
 
+    // Generic, type-aware token generation for non-"access" token kinds (e.g. short-lived
+    // event-scoped staff sessions). Does not touch the "access" semantics generateToken() above
+    // relies on - existing callers (auth-service) are unaffected.
+    public String generateToken(Long id, String subject, Map<String, Object> claims, String type, long expiryMillis) {
+        Map<String, Object> finalClaims = new HashMap<>(claims);
+        finalClaims.put("type", type);
+
+        return Jwts.builder()
+                .id(String.valueOf(id))
+                .subject(subject)
+                .claims(finalClaims)
+                .issuer(issuer)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + expiryMillis))
+                .signWith(accessKey)
+                .compact();
+    }
+
     public String generateRefreshToken(Long userId, String username) {
         return Jwts.builder()
                 .subject(username)
@@ -91,6 +109,19 @@ public class JwtService {
             throw new BadRequestException(Message.EXPIRED, "Token");
         } catch (JwtException e) {
             throw new BadRequestException(Message.INVALID, "Token");
+        }
+    }
+
+    // Used by JwtAuthFilter to decide whether to populate the normal-user SecurityContext.
+    // Non-"access" tokens (e.g. short-lived staff sessions minted via the type-aware
+    // generateToken overload) are validated by their own dedicated mechanism instead, so this
+    // intentionally returns false for them rather than throwing.
+    public boolean isAccessToken(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(accessKey).build().parseSignedClaims(token).getPayload();
+            return "access".equals(claims.get("type", String.class));
+        } catch (JwtException e) {
+            return false;
         }
     }
 

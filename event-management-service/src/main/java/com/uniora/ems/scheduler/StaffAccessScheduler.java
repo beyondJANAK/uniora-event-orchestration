@@ -25,7 +25,7 @@ public class StaffAccessScheduler {
         LocalDateTime now = LocalDateTime.now();
         List<EventStaff> expired = eventStaffRepository.findAll().stream()
                 .filter(s -> s.getStatus() == StaffStatus.INVITED)
-                .filter(s -> s.getAccessExpiresAt() != null && s.getAccessExpiresAt().isBefore(now))
+                .filter(s -> s.getInvitationExpiresAt() != null && s.getInvitationExpiresAt().isBefore(now))
                 .toList();
         expired.forEach(s -> {
             s.setStatus(StaffStatus.EXPIRED);

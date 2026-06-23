@@ -15,7 +15,7 @@ import java.util.List;
 @NoArgsConstructor
 public class SearchStaffUserRes {
     private boolean found;
-    private Long userId;
+    private Long staffIdentityId;
     private String fullName;
     private String email;
     private String phone;

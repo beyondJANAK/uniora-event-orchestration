@@ -27,6 +27,10 @@ public class GlobalAppConstants {
             "/api/v1/staff-access",
             "/api/v1/staff-access/accept",
             "/api/v1/staff-access/decline",
+            // Staff (volunteer/manager/gate-keeper) endpoints authenticate via their own
+            // OTP-issued session token, validated by event-management-service's own
+            // StaffAuthInterceptor - not the shared user JWT gate.
+            "/api/v1/staff/**",
             "/actuator/health",
             "/public/**",
             "/error"

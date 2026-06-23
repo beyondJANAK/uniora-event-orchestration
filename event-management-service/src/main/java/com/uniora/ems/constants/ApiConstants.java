@@ -36,6 +36,8 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String REMOVE = Generic.FETCH_BY_ID + "/remove";
         public static final String RESEND = Generic.FETCH_BY_ID + "/resend";
         public static final String SEARCH_USER = "/search-user";
+        public static final String UPDATE_DATES = Generic.FETCH_BY_ID + "/dates";
+        public static final String UPDATE_ROLE = Generic.FETCH_BY_ID + "/role";
     }
 
     public static class StaffAccess {

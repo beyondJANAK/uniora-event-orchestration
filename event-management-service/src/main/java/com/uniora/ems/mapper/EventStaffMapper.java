@@ -18,16 +18,12 @@ public interface EventStaffMapper {
         from event_staff es
         join events e on e.id = es.event_id
         where es.status in ('INVITED', 'ACCEPTED', 'ACTIVE')
+          and es.staff_identity_id = #{staffIdentityId}
           and es.event_id != #{excludeEventId}
-          and (
-                (#{userId}::bigint is not null and es.user_id = #{userId})
-                or (#{userId}::bigint is null and lower(es.email) = lower(#{email}))
-              )
           and e.start_date <= #{endDate}
           and e.end_date >= #{startDate}
     """)
-    List<StaffConflictRes> findConflicts(@Param("userId") Long userId,
-                                          @Param("email") String email,
+    List<StaffConflictRes> findConflicts(@Param("staffIdentityId") Long staffIdentityId,
                                           @Param("startDate") LocalDate startDate,
                                           @Param("endDate") LocalDate endDate,
                                           @Param("excludeEventId") Long excludeEventId);

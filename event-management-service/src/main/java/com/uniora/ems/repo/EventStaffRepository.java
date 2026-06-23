@@ -11,7 +11,9 @@ import java.util.Optional;
 public interface EventStaffRepository extends GenericRepo<EventStaff, Long> {
     List<EventStaff> findByEventId(Long eventId);
 
-    Optional<EventStaff> findByAccessToken(String accessToken);
+    List<EventStaff> findByStaffIdentityId(Long staffIdentityId);
 
-    boolean existsByEventIdAndEmailIgnoreCase(Long eventId, String email);
+    List<EventStaff> findByEventIdAndStaffIdentityId(Long eventId, Long staffIdentityId);
+
+    Optional<EventStaff> findByInvitationToken(String invitationToken);
 }

@@ -20,6 +20,12 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * An event-scoped role assignment for a {@link StaffIdentity}. One identity can hold many
+ * of these across different (or even the same) events; nothing here is tied to auth-service.
+ * {@code invitationToken} is single-use and only powers the accept/decline step - it is never
+ * an ongoing access credential (staff log in separately via email+OTP).
+ */
 @Getter
 @Setter
 @Builder
@@ -37,17 +43,8 @@ public class EventStaff extends AuditActiveEntity {
     @Column(name = "event_id", nullable = false)
     private Long eventId;
 
-    @Column(name = "user_id")
-    private Long userId;
-
-    @Column(name = "full_name", nullable = false)
-    private String fullName;
-
-    @Column(nullable = false)
-    private String email;
-
-    @Column(length = 20)
-    private String phone;
+    @Column(name = "staff_identity_id", nullable = false)
+    private Long staffIdentityId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "event_role", nullable = false, length = 30)
@@ -60,11 +57,19 @@ public class EventStaff extends AuditActiveEntity {
     @Column(length = 20)
     private StaffStatus status;
 
-    @Column(name = "access_token", unique = true)
-    private String accessToken;
+    @Column(name = "invitation_token", unique = true)
+    private String invitationToken;
 
-    @Column(name = "access_expires_at")
-    private LocalDateTime accessExpiresAt;
+    @Column(name = "invitation_expires_at")
+    private LocalDateTime invitationExpiresAt;
+
+    // Optional override of the operational validity window. Null means "defaults to the
+    // event's own start/end" (always the case for GATE_KEEPER, regardless of these values).
+    @Column(name = "assignment_start_at")
+    private LocalDateTime assignmentStartAt;
+
+    @Column(name = "assignment_end_at")
+    private LocalDateTime assignmentEndAt;
 
     @Column(name = "assigned_by", nullable = false)
     private Long assignedBy;

@@ -1,5 +1,5 @@
 package com.uniora.ems.enums;
 
 public enum StaffStatus {
-    INVITED, ACCEPTED, DECLINED, ACTIVE, REMOVED, EXPIRED
+    INVITED, ACCEPTED, ACTIVE, DECLINED, EXPIRED, REMOVED, CANCELLED
 }

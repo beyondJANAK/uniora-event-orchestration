@@ -8,7 +8,6 @@ import com.uniora.ems.dto.res.TicketBreakdownRes;
 import com.uniora.ems.dto.res.TicketTypeCheckinRes;
 import com.uniora.ems.dto.res.TicketTypeRes;
 import com.uniora.ems.entity.Event;
-import com.uniora.ems.enums.EventRole;
 import com.uniora.ems.enums.StaffStatus;
 import com.uniora.ems.repo.EventRepository;
 import com.uniora.ems.repo.EventStaffRepository;
@@ -99,16 +98,10 @@ public class EventAnalyticsService {
                 .build();
     }
 
+    // Staff no longer hold a normal-user JWT, so they can never reach this organizer-only
+    // endpoint - they have their own scoped staff session/endpoints instead.
     private void assertCanView(Event event) {
-        if (event.getOrganizerId().equals(authenticatedUser.getId())) {
-            return;
-        }
-        boolean isActiveManager = eventStaffRepository.findByEventId(event.getId()).stream()
-                .anyMatch(s -> s.getEventRole() == EventRole.EVENT_MANAGER
-                        && s.getStatus() == StaffStatus.ACTIVE
-                        && s.getUserId() != null
-                        && s.getUserId().equals(authenticatedUser.getId()));
-        if (!isActiveManager) {
+        if (!event.getOrganizerId().equals(authenticatedUser.getId())) {
             throw new AccessDeniedException("You do not have access to this event's analytics");
         }
     }

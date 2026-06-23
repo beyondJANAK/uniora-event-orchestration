@@ -16,13 +16,15 @@ import java.time.LocalDateTime;
 public class EventStaffRes {
     private Long id;
     private Long eventId;
-    private Long userId;
+    private Long staffIdentityId;
     private String fullName;
     private String email;
     private String phone;
     private String eventRole;
     private String assignmentNote;
     private String status;
+    private LocalDateTime assignmentStartAt;
+    private LocalDateTime assignmentEndAt;
     private LocalDateTime assignedDate;
     private LocalDateTime respondedAt;
     private LocalDateTime removedAt;

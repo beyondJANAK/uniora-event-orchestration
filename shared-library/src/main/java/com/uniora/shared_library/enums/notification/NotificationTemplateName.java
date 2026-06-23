@@ -4,5 +4,6 @@ public enum NotificationTemplateName {
     FORGOT_PASSWORD,
     WELCOME_VERIFY_EMAIL,
     WELCOME_SET_PASSWORD,
-    STAFF_INVITATION
+    STAFF_INVITATION,
+    STAFF_OTP_LOGIN
 }
