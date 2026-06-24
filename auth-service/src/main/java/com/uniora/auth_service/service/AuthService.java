@@ -289,6 +289,15 @@ public class AuthService {
             throw new UnauthorizedException("This account is currently inactive.");
         if (UserStatus.PENDING_ACTIVATION.equals(status))
             throw new UnauthorizedException("Please verify your email or set your password using the link sent to your email.");
+        if (UserType.EVENT_ORGANIZER.equals(user.getUserType())) {
+            if (VerificationStatus.PENDING.equals(user.getVerificationStatus()))
+                throw new UnauthorizedException("Your organizer application is still under review. We'll notify you once it's approved.");
+            if (VerificationStatus.REJECTED.equals(user.getVerificationStatus())) {
+                String note = user.getVerificationNote();
+                throw new UnauthorizedException("Your organizer application was rejected"
+                        + (note != null && !note.isBlank() ? ": " + note : "") + ".");
+            }
+        }
     }
 
     private void validatePasswordMatch(String password, String confirmPassword) {

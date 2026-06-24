@@ -192,7 +192,7 @@ public class AdminUserService {
     public Long toggleOrganizerApproval(ToggleOrganizerApprovalReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getId(), "User not found");
-        user.setVerificationStatus(req.isApproved() ? VerificationStatus.REJECTED : VerificationStatus.VERIFIED);
+        user.setVerificationStatus(req.getIsApproved() ? VerificationStatus.VERIFIED : VerificationStatus.REJECTED);
         user.setVerificationNote(req.getNote());
         user.setVerifiedDate(LocalDateTime.now());
         user.setVerifiedBy(authenticatedUser.getId());

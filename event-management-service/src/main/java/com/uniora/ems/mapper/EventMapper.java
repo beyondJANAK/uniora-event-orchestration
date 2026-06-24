@@ -175,6 +175,78 @@ public interface EventMapper {
                                      Page<PublicEventListRes> page);
 
     @Select("""
+        WITH event_base AS (
+            select e.id as id,
+                   e.title as title,
+                   e.slug as slug,
+                   e.short_description as shortDescription,
+                   et.name as eventTypeName,
+                   ec.name as categoryName,
+                   v.name as venueName,
+                   v.city as city,
+                   e.start_date as startDate,
+                   e.end_date as endDate,
+                   e.cover_image_id as coverImageId,
+                   e.is_featured as isFeatured,
+                   e.is_free as isFree,
+                   e.total_booked as totalBooked,
+                   (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) as minPrice
+            from event_search_view sv
+            join events e on e.id = sv.id
+            left join master_event_types et on et.id = e.event_type_id
+            left join master_event_categories ec on ec.id = e.category_id
+            left join venues v on v.id = e.venue_id
+            where e.is_active = true
+              and e.is_public = true
+              and e.status in ('PUBLISHED', 'ONGOING', 'SOLD_OUT')
+              and (
+                    sv.search_vector @@ websearch_to_tsquery('english', #{searchValue})
+                    or similarity(unaccent(sv.title), unaccent(#{searchValue})) > 0.3
+                    or similarity(unaccent(coalesce(sv.venue_name, '')), unaccent(#{searchValue})) > 0.4
+                    or similarity(unaccent(coalesce(sv.city, '')), unaccent(#{searchValue})) > 0.4
+                    or similarity(unaccent(coalesce(sv.category_name, '')), unaccent(#{searchValue})) > 0.5
+                    or similarity(unaccent(coalesce(sv.event_type_name, '')), unaccent(#{searchValue})) > 0.5
+                  )
+              and (#{categoryId}::bigint is null or e.category_id = #{categoryId})
+              and (#{eventTypeId}::bigint is null or e.event_type_id = #{eventTypeId})
+              and (#{city} = '' or v.city ilike concat('%', #{city}, '%'))
+              and (#{startDate}::date is null or e.start_date >= #{startDate})
+              and (#{endDate}::date is null or e.start_date <= #{endDate})
+              and (#{isFree}::boolean is null or e.is_free = #{isFree})
+              and (#{isFeatured}::boolean is null or e.is_featured = #{isFeatured})
+              and (#{minPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) >= #{minPrice})
+              and (#{maxPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) <= #{maxPrice})
+        )
+        select eb.*,
+               ts_rank(sv.search_vector, websearch_to_tsquery('english', #{searchValue})) as rank,
+               greatest(
+                 similarity(unaccent(sv.title), unaccent(#{searchValue})),
+                 similarity(unaccent(coalesce(sv.venue_name, '')), unaccent(#{searchValue})),
+                 similarity(unaccent(coalesce(sv.city, '')), unaccent(#{searchValue})),
+                 similarity(unaccent(coalesce(sv.category_name, '')), unaccent(#{searchValue})),
+                 similarity(unaccent(coalesce(sv.event_type_name, '')), unaccent(#{searchValue}))
+               ) as sim
+        from event_search_view sv
+        join event_base eb on eb.id = sv.id
+        order by
+          case when #{sortBy} = 'PRICE' then eb.minPrice end asc,
+          case when #{sortBy} = 'POPULARITY' then eb.totalBooked end desc,
+          rank desc, sim desc, eb.id desc
+    """)
+    Page<PublicEventListRes> searchByKeyword(@Param("searchValue") String searchValue,
+                                              @Param("categoryId") Long categoryId,
+                                              @Param("eventTypeId") Long eventTypeId,
+                                              @Param("city") String city,
+                                              @Param("startDate") LocalDate startDate,
+                                              @Param("endDate") LocalDate endDate,
+                                              @Param("isFree") Boolean isFree,
+                                              @Param("isFeatured") Boolean isFeatured,
+                                              @Param("minPrice") BigDecimal minPrice,
+                                              @Param("maxPrice") BigDecimal maxPrice,
+                                              @Param("sortBy") String sortBy,
+                                              Page<PublicEventListRes> page);
+
+    @Select("""
         select e.id as id,
                e.title as title,
                e.slug as slug,

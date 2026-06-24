@@ -148,7 +148,10 @@ public class TicketTypeService {
     }
 
     public int countActiveTicketTypes(Long eventId) {
-        return (int) ticketTypeRepository.findByEventId(eventId).stream().filter(TicketType::isActive).count();
+        return (int) ticketTypeRepository.findByEventId(eventId).stream()
+                .filter(TicketType::isActive)
+                .filter(t -> t.getTotalQuantity() > 0)
+                .count();
     }
 
     private void validatePriceAndCapacity(Event event, TicketTypeReq req, Long excludeId) {

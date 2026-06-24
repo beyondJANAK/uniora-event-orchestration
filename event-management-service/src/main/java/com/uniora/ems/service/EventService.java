@@ -57,7 +57,7 @@ public class EventService {
     @Transactional
     public Long saveEvent(EventReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        validateDates(req);
+        validateDates(req, req.getId() == null);
         EntityLookupUtil.findByIdOrThrow(eventTypeRepository, req.getEventTypeId(), "Event type");
         EntityLookupUtil.findByIdOrThrow(eventCategoryRepository, req.getCategoryId(), "Event category");
         assertVenueOwnership(req.getVenueId());
@@ -140,7 +140,7 @@ public class EventService {
             throw new BadRequestException("Venue is required to publish an event");
         }
         if (ticketTypeService.countActiveTicketTypes(id) < 1) {
-            throw new BadRequestException("At least one ticket type is required to publish an event");
+            throw new BadRequestException("At least one active ticket type with available quantity is required to publish an event");
         }
         event.setStatus(EventStatus.PUBLISHED);
         return eventRepository.save(event).getId();
@@ -201,7 +201,13 @@ public class EventService {
         }
     }
 
-    private void validateDates(EventReq req) {
+    private void validateDates(EventReq req, boolean isCreate) {
+        if (isCreate) {
+            LocalDateTime eventStart = LocalDateTime.of(req.getStartDate(), req.getStartTime());
+            if (eventStart.isBefore(LocalDateTime.now().plusHours(24))) {
+                throw new BadRequestException("Event start date must be at least 24 hours from now");
+            }
+        }
         if (req.getEndDate().isBefore(req.getStartDate())) {
             throw new BadRequestException("End date must be on or after start date");
         }

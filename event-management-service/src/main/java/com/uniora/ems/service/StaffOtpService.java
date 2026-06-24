@@ -20,7 +20,6 @@ import com.uniora.shared_library.messaging.NotificationPublisher;
 import com.uniora.shared_library.utils.common.AppUtil;
 import com.uniora.shared_library.utils.common.LOG;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -38,10 +37,12 @@ public class StaffOtpService {
 
     private static final long OTP_TTL_SECONDS = 300; // 5 minutes
     private static final long RESEND_COOLDOWN_SECONDS = 60;
+    private static final long HOURLY_WINDOW_SECONDS = 3600;
+    private static final int MAX_OTP_REQUESTS_PER_HOUR = 5;
     private static final int MAX_ATTEMPTS = 3;
     private static final long STAFF_TOKEN_EXPIRY_MS = 4 * 60 * 60 * 1000L; // 4 hours
 
-    private final RedisTemplate<String, String> redisTemplate;
+    private final RedisService redisService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final StaffIdentityRepository staffIdentityRepository;
@@ -71,14 +72,21 @@ public class StaffOtpService {
         }
 
         String cooldownKey = cooldownKey(email);
-        if (redisTemplate.hasKey(cooldownKey)) {
+        if (redisService.hasKey(cooldownKey)) {
             throw new BadRequestException("Please wait before requesting another OTP.");
         }
 
+        long requestsThisHour = redisService.incrementWithTtlOnFirst(hourlyKey(email), Duration.ofSeconds(HOURLY_WINDOW_SECONDS));
+        if (requestsThisHour > MAX_OTP_REQUESTS_PER_HOUR) {
+            activityLogService.log(null, null, identity.getId(), email, identity.getPhone(), null,
+                    StaffActivityAction.OTP_REQUEST_DENIED, "Hourly OTP request limit exceeded", null, "STAFF", ipAddress, userAgent);
+            throw new BadRequestException("Too many login code requests. Please try again later.");
+        }
+
         String otp = generateOtp();
-        redisTemplate.opsForValue().set(hashKey(email), passwordEncoder.encode(otp), Duration.ofSeconds(OTP_TTL_SECONDS));
-        redisTemplate.opsForValue().set(attemptsKey(email), "0", Duration.ofSeconds(OTP_TTL_SECONDS));
-        redisTemplate.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(RESEND_COOLDOWN_SECONDS));
+        redisService.set(hashKey(email), passwordEncoder.encode(otp), Duration.ofSeconds(OTP_TTL_SECONDS));
+        redisService.set(attemptsKey(email), "0", Duration.ofSeconds(OTP_TTL_SECONDS));
+        redisService.set(cooldownKey, "1", Duration.ofSeconds(RESEND_COOLDOWN_SECONDS));
 
         notificationPublisher.publish(NotificationEvent.builder()
                 .recipientEmail(email)
@@ -96,15 +104,15 @@ public class StaffOtpService {
     public StaffSessionRes verifyOtp(String rawEmail, String otp, String ipAddress, String userAgent, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         String email = StaffIdentity.normalizeEmail(rawEmail);
-        String storedHash = redisTemplate.opsForValue().get(hashKey(email));
+        String storedHash = redisService.get(hashKey(email));
         if (storedHash == null) {
             throw new BadRequestException("OTP expired or not requested. Please request a new one.");
         }
 
-        Long attempts = redisTemplate.opsForValue().increment(attemptsKey(email));
+        Long attempts = redisService.increment(attemptsKey(email));
         if (attempts != null && attempts > MAX_ATTEMPTS) {
-            redisTemplate.delete(hashKey(email));
-            redisTemplate.delete(attemptsKey(email));
+            redisService.delete(hashKey(email));
+            redisService.delete(attemptsKey(email));
             activityLogService.log(null, null, null, email, null, null, StaffActivityAction.STAFF_LOGIN_FAILED,
                     "Too many OTP attempts", null, "STAFF", ipAddress, userAgent);
             throw new BadRequestException("Too many failed attempts. Please request a new OTP.");
@@ -116,8 +124,8 @@ public class StaffOtpService {
             throw new BadRequestException("Invalid OTP.");
         }
 
-        redisTemplate.delete(hashKey(email));
-        redisTemplate.delete(attemptsKey(email));
+        redisService.delete(hashKey(email));
+        redisService.delete(attemptsKey(email));
 
         StaffIdentity identity = staffIdentityRepository.findByNormalizedEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("No staff access found for this email."));
@@ -218,5 +226,9 @@ public class StaffOtpService {
 
     private String cooldownKey(String email) {
         return "otp:staff:cooldown:" + email;
+    }
+
+    private String hourlyKey(String email) {
+        return "otp:staff:hourly:" + email;
     }
 }

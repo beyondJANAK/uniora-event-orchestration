@@ -5,5 +5,6 @@ public enum NotificationTemplateName {
     WELCOME_VERIFY_EMAIL,
     WELCOME_SET_PASSWORD,
     STAFF_INVITATION,
-    STAFF_OTP_LOGIN
+    STAFF_OTP_LOGIN,
+    STAFF_REMOVED
 }

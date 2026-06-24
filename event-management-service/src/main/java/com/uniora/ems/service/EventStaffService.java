@@ -129,6 +129,19 @@ public class EventStaffService {
         activityLogService.log(eventId, staff.getId(), staff.getStaffIdentityId(),
                 identity != null ? identity.getNormalizedEmail() : null, identity != null ? identity.getPhone() : null,
                 staff.getEventRole().name(), StaffActivityAction.STAFF_REMOVED, req.getReason(), authenticatedUser.getId(), "ORGANIZER", null, null);
+
+        if (identity != null) {
+            notificationPublisher.publish(NotificationEvent.builder()
+                    .recipientEmail(identity.getNormalizedEmail())
+                    .recipientName(identity.getFullName())
+                    .templateName(NotificationTemplateName.STAFF_REMOVED)
+                    .channels(Set.of(NotificationChannel.EMAIL))
+                    .variables(Map.of(
+                            "eventTitle", event.getTitle(),
+                            "eventRole", staff.getEventRole().name()
+                    ))
+                    .build());
+        }
         return staff.getId();
     }
 

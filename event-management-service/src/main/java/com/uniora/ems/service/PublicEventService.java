@@ -26,6 +26,9 @@ import java.util.Set;
 public class PublicEventService {
 
     private static final Set<String> PUBLICLY_VISIBLE_STATUSES = Set.of("PUBLISHED", "ONGOING", "SOLD_OUT", "COMPLETED");
+    // Cancelled events stay reachable by direct link (detail page only) so old bookmarks/shared
+    // links can show a clear "this event was cancelled" state instead of a 404.
+    private static final Set<String> DETAIL_VISIBLE_STATUSES = Set.of("PUBLISHED", "ONGOING", "SOLD_OUT", "COMPLETED", "CANCELLED");
 
     private final EventMapper eventMapper;
     private final EventTagRepository eventTagRepository;
@@ -38,7 +41,13 @@ public class PublicEventService {
 
     public PaginatedRes<PublicEventListRes> search(EventSearchReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        return PaginatedResHandler.getPaginatedData(eventMapper.search(
+        if (req.getSearchValue() == null || req.getSearchValue().isBlank()) {
+            return PaginatedResHandler.getPaginatedData(eventMapper.search(
+                    req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
+                    req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
+                    req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getPagination()));
+        }
+        return PaginatedResHandler.getPaginatedData(eventMapper.searchByKeyword(
                 req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
                 req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
                 req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getPagination()));
@@ -58,7 +67,9 @@ public class PublicEventService {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         EventRes event = eventMapper.findDetailById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
-        assertPubliclyVisible(event);
+        if (!event.isActive() || !event.isPublic() || !DETAIL_VISIBLE_STATUSES.contains(event.getStatus())) {
+            throw new ResourceNotFoundException("Event not found");
+        }
 
         VenueRes venue = event.getVenueId() != null ? venueMapper.findById(event.getVenueId()).orElse(null) : null;
         List<String> tags = eventTagRepository.findByEventId(id).stream().map(EventTag::getTagName).toList();
@@ -95,11 +106,5 @@ public class PublicEventService {
                 .faqs(eventFaqService.listFaqs(id, urn))
                 .images(eventImageService.listImages(id, urn))
                 .build();
-    }
-
-    private void assertPubliclyVisible(EventRes event) {
-        if (!event.isActive() || !event.isPublic() || !PUBLICLY_VISIBLE_STATUSES.contains(event.getStatus())) {
-            throw new ResourceNotFoundException("Event not found");
-        }
     }
 }

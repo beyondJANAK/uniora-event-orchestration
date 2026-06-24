@@ -7,6 +7,6 @@ import lombok.Setter;
 @Setter
 public class ToggleOrganizerApprovalReq {
     private Long id;
-    private boolean isApproved;
+    private Boolean isApproved;
     private String note;
 }
