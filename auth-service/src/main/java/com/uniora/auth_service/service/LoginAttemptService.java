@@ -30,7 +30,7 @@ public class LoginAttemptService {
     private static final String ACTIVATE_PREFIX = "account:activate:";
 
     public boolean isLocked(String username) {
-        return Boolean.TRUE.equals(redisTemplate.hasKey(LOCK_PREFIX + username));
+        return redisTemplate.hasKey(LOCK_PREFIX + username);
     }
 
     public void recordFailure(String username) {

@@ -20,6 +20,7 @@ public class EventSearchReq extends SearchFilter {
     private Boolean isFree;
     private Boolean isFeatured;
     private String sortBy;
+    private Long organizerId;
 
     public String getCity() {
         return city != null ? city : "";

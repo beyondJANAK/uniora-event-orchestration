@@ -1,6 +1,7 @@
 package com.uniora.ems.service;
 
 import com.uniora.ems.dto.req.AdminBookingFilterReq;
+import com.uniora.ems.dto.req.MarkRefundedReq;
 import com.uniora.ems.dto.req.RecordPayoutReq;
 import com.uniora.ems.dto.res.BookingListRes;
 import com.uniora.ems.dto.res.OrganizerEarningsRes;
@@ -8,6 +9,7 @@ import com.uniora.ems.dto.res.PayoutRes;
 import com.uniora.ems.entity.Booking;
 import com.uniora.ems.entity.Event;
 import com.uniora.ems.entity.Payout;
+import com.uniora.shared_library.utils.EntityLookupUtil;
 import com.uniora.ems.enums.BookingStatus;
 import com.uniora.ems.repo.BookingRepository;
 import com.uniora.ems.repo.EventRepository;
@@ -113,6 +115,20 @@ public class AdminBookingService {
         return PayoutRes.builder().id(payout.getId()).amount(payout.getAmount()).bookingCount(payout.getBookingCount()).note(payout.getNote()).paidAt(payout.getPaidAt()).build();
     }
 
+    @Transactional
+    public BookingListRes markRefunded(Long bookingId, MarkRefundedReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Booking booking = EntityLookupUtil.findByIdOrThrow(bookingRepository, bookingId, "Booking");
+        if (booking.getStatus() != BookingStatus.CANCELLED) {
+            throw new BadRequestException("Only cancelled bookings can be marked as refunded");
+        }
+        booking.setStatus(BookingStatus.REFUNDED);
+        booking.setRefundedAt(LocalDateTime.now());
+        booking.setRefundNote(req != null && req.getNote() != null ? req.getNote() : null);
+        bookingRepository.save(booking);
+        return toBookingListRes(booking);
+    }
+
     private BookingListRes toBookingListRes(Booking booking) {
         Event event = eventRepository.findById(booking.getEventId()).orElse(null);
         return BookingListRes.builder()
@@ -125,6 +141,10 @@ public class AdminBookingService {
                 .totalAmount(booking.getTotalAmount())
                 .status(booking.getStatus().name())
                 .createdDate(booking.getCreatedDate())
+                .cancelledAt(booking.getCancelledAt())
+                .cancelledReason(booking.getCancelledReason())
+                .refundedAt(booking.getRefundedAt())
+                .refundNote(booking.getRefundNote())
                 .build();
     }
 }

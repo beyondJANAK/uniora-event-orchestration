@@ -138,6 +138,7 @@ public interface EventMapper {
                e.cover_image_id as coverImageId,
                e.is_featured as isFeatured,
                e.is_free as isFree,
+               e.organizer_id as organizerId,
                (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) as minPrice
         from events e
         left join master_event_types et on et.id = e.event_type_id
@@ -145,7 +146,7 @@ public interface EventMapper {
         left join venues v on v.id = e.venue_id
         where e.is_active = true
           and e.is_public = true
-          and e.status in ('PUBLISHED', 'ONGOING', 'SOLD_OUT')
+          and e.status not in ('DRAFT', 'CANCELLED')
           and (#{searchValue} = '' or e.title ilike concat('%', #{searchValue}, '%') or e.description ilike concat('%', #{searchValue}, '%'))
           and (#{categoryId}::bigint is null or e.category_id = #{categoryId})
           and (#{eventTypeId}::bigint is null or e.event_type_id = #{eventTypeId})
@@ -154,6 +155,7 @@ public interface EventMapper {
           and (#{endDate}::date is null or e.start_date <= #{endDate})
           and (#{isFree}::boolean is null or e.is_free = #{isFree})
           and (#{isFeatured}::boolean is null or e.is_featured = #{isFeatured})
+          and (#{organizerId}::bigint is null or e.organizer_id = #{organizerId})
           and (#{minPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) >= #{minPrice})
           and (#{maxPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) <= #{maxPrice})
         order by
@@ -172,6 +174,7 @@ public interface EventMapper {
                                      @Param("minPrice") BigDecimal minPrice,
                                      @Param("maxPrice") BigDecimal maxPrice,
                                      @Param("sortBy") String sortBy,
+                                     @Param("organizerId") Long organizerId,
                                      Page<PublicEventListRes> page);
 
     @Select("""
@@ -189,6 +192,7 @@ public interface EventMapper {
                    e.cover_image_id as coverImageId,
                    e.is_featured as isFeatured,
                    e.is_free as isFree,
+                   e.organizer_id as organizerId,
                    e.total_booked as totalBooked,
                    (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) as minPrice
             from event_search_view sv
@@ -198,7 +202,7 @@ public interface EventMapper {
             left join venues v on v.id = e.venue_id
             where e.is_active = true
               and e.is_public = true
-              and e.status in ('PUBLISHED', 'ONGOING', 'SOLD_OUT')
+              and e.status not in ('DRAFT', 'CANCELLED')
               and (
                     sv.search_vector @@ websearch_to_tsquery('english', #{searchValue})
                     or similarity(unaccent(sv.title), unaccent(#{searchValue})) > 0.3
@@ -214,6 +218,7 @@ public interface EventMapper {
               and (#{endDate}::date is null or e.start_date <= #{endDate})
               and (#{isFree}::boolean is null or e.is_free = #{isFree})
               and (#{isFeatured}::boolean is null or e.is_featured = #{isFeatured})
+              and (#{organizerId}::bigint is null or e.organizer_id = #{organizerId})
               and (#{minPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) >= #{minPrice})
               and (#{maxPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) <= #{maxPrice})
         )
@@ -244,6 +249,7 @@ public interface EventMapper {
                                               @Param("minPrice") BigDecimal minPrice,
                                               @Param("maxPrice") BigDecimal maxPrice,
                                               @Param("sortBy") String sortBy,
+                                              @Param("organizerId") Long organizerId,
                                               Page<PublicEventListRes> page);
 
     @Select("""
@@ -260,6 +266,7 @@ public interface EventMapper {
                e.cover_image_id as coverImageId,
                e.is_featured as isFeatured,
                e.is_free as isFree,
+               e.organizer_id as organizerId,
                (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) as minPrice
         from events e
         left join master_event_types et on et.id = e.event_type_id
@@ -268,7 +275,7 @@ public interface EventMapper {
         where e.is_active = true
           and e.is_public = true
           and e.is_featured = true
-          and e.status in ('PUBLISHED', 'ONGOING', 'SOLD_OUT')
+          and e.status not in ('DRAFT', 'CANCELLED')
         order by e.start_date asc
         limit 20
     """)
@@ -288,6 +295,7 @@ public interface EventMapper {
                e.cover_image_id as coverImageId,
                e.is_featured as isFeatured,
                e.is_free as isFree,
+               e.organizer_id as organizerId,
                (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) as minPrice
         from events e
         left join master_event_types et on et.id = e.event_type_id
@@ -295,7 +303,7 @@ public interface EventMapper {
         left join venues v on v.id = e.venue_id
         where e.is_active = true
           and e.is_public = true
-          and e.status in ('PUBLISHED', 'ONGOING', 'SOLD_OUT')
+          and e.status not in ('DRAFT', 'CANCELLED')
           and e.start_date between current_date and current_date + interval '30 days'
         order by e.start_date asc
     """)

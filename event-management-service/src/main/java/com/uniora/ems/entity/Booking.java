@@ -85,4 +85,10 @@ public class Booking extends AuditActiveEntity {
 
     @Column(name = "cancelled_reason", length = 500)
     private String cancelledReason;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    @Column(name = "refund_note", length = 500)
+    private String refundNote;
 }

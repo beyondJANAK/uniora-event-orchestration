@@ -189,7 +189,7 @@ public class NotificationService {
     @Transactional
     public boolean markAllAsRead(String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        notificationLogRepository.markAllAsRead(authenticatedUser.getId(), NotificationStatus.READ);
+        notificationLogRepository.markAllAsRead(authenticatedUser.getId(), NotificationStatus.READ.name());
         return true;
     }
 

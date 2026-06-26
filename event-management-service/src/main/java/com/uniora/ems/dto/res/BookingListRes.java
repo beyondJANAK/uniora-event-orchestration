@@ -26,4 +26,8 @@ public class BookingListRes {
     private BigDecimal totalAmount;
     private String status;
     private LocalDateTime createdDate;
+    private LocalDateTime cancelledAt;
+    private String cancelledReason;
+    private LocalDateTime refundedAt;
+    private String refundNote;
 }

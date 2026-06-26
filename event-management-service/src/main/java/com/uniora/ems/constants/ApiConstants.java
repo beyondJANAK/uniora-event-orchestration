@@ -105,6 +105,7 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String MY = "/my";
         public static final String INITIATE_PAYMENT = Generic.FETCH_BY_ID + "/initiate-payment";
         public static final String RECEIPT = Generic.FETCH_BY_ID + "/receipt";
+        public static final String CANCEL = Generic.FETCH_BY_ID + "/cancel";
         public static final String PAYMENT_CALLBACK = "/payment/{gateway}/callback";
     }
 
@@ -124,6 +125,7 @@ public class ApiConstants extends GlobalApiConstants {
 
     public static class AdminBooking {
         public static final String ADMIN_BOOKINGS_URL = API_VERSION + "/admin/bookings";
+        public static final String ADMIN_BOOKING_REFUND = API_VERSION + "/admin/bookings/{id}/refund";
         public static final String PLATFORM_SETTINGS_URL = API_VERSION + "/admin/platform-settings";
         public static final String ORGANIZER_EARNINGS_URL = API_VERSION + "/admin/organizers/{organizerId}/earnings";
         public static final String ORGANIZER_PAYOUTS_URL = API_VERSION + "/admin/organizers/{organizerId}/payouts";

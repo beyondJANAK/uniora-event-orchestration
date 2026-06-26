@@ -12,5 +12,5 @@ public interface NotificationLogRepository extends GenericRepo<NotificationLog, 
     @Transactional
     @Modifying
     @Query(value = "update notification_log set status = ?2, read_at = current_timestamp where user_id = ?1 and status = 'SENT'", nativeQuery = true)
-    void markAllAsRead(Long userId, NotificationStatus status);
+    void markAllAsRead(Long userId, String status);
 }

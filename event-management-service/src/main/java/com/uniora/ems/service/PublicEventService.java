@@ -1,6 +1,8 @@
 package com.uniora.ems.service;
 
+import com.uniora.ems.client.AuthServiceClient;
 import com.uniora.ems.dto.req.EventSearchReq;
+import com.uniora.ems.dto.res.AuthUserRes;
 import com.uniora.ems.dto.res.EventRes;
 import com.uniora.ems.dto.res.PublicEventDetailRes;
 import com.uniora.ems.dto.res.PublicEventListRes;
@@ -19,15 +21,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class PublicEventService {
 
-    private static final Set<String> PUBLICLY_VISIBLE_STATUSES = Set.of("PUBLISHED", "ONGOING", "SOLD_OUT", "COMPLETED");
-    // Cancelled events stay reachable by direct link (detail page only) so old bookmarks/shared
-    // links can show a clear "this event was cancelled" state instead of a 404.
+    // Events visible on detail page — CANCELLED shown so old links display a clear ended state
     private static final Set<String> DETAIL_VISIBLE_STATUSES = Set.of("PUBLISHED", "ONGOING", "SOLD_OUT", "COMPLETED", "CANCELLED");
 
     private final EventMapper eventMapper;
@@ -37,30 +39,62 @@ public class PublicEventService {
     private final EventScheduleService eventScheduleService;
     private final EventFaqService eventFaqService;
     private final EventImageService eventImageService;
+    private final AuthServiceClient authServiceClient;
     private final String className = this.getClass().getName();
+
+    private void enrichWithOrganizerNames(List<PublicEventListRes> events) {
+        Set<Long> ids = events.stream()
+                .map(PublicEventListRes::getOrganizerId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (ids.isEmpty()) return;
+        Map<Long, String> nameById = ids.stream()
+                .collect(Collectors.toMap(
+                        id -> id,
+                        id -> {
+                            AuthUserRes u = authServiceClient.getUserById(id);
+                            return u != null ? u.getFullName() : null;
+                        }
+                ));
+        events.forEach(e -> {
+            if (e.getOrganizerId() != null) {
+                e.setOrganizerName(nameById.get(e.getOrganizerId()));
+            }
+        });
+    }
 
     public PaginatedRes<PublicEventListRes> search(EventSearchReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        PaginatedRes<PublicEventListRes> result;
         if (req.getSearchValue() == null || req.getSearchValue().isBlank()) {
-            return PaginatedResHandler.getPaginatedData(eventMapper.search(
+            result = PaginatedResHandler.getPaginatedData(eventMapper.search(
                     req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
                     req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
-                    req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getPagination()));
+                    req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getOrganizerId(),
+                    req.getPagination()));
+        } else {
+            result = PaginatedResHandler.getPaginatedData(eventMapper.searchByKeyword(
+                    req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
+                    req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
+                    req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getOrganizerId(),
+                    req.getPagination()));
         }
-        return PaginatedResHandler.getPaginatedData(eventMapper.searchByKeyword(
-                req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
-                req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
-                req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getPagination()));
+        enrichWithOrganizerNames(result.getContent());
+        return result;
     }
 
     public List<PublicEventListRes> getFeatured(String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        return eventMapper.findFeatured();
+        List<PublicEventListRes> events = eventMapper.findFeatured();
+        enrichWithOrganizerNames(events);
+        return events;
     }
 
     public List<PublicEventListRes> getUpcoming(String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        return eventMapper.findUpcoming();
+        List<PublicEventListRes> events = eventMapper.findUpcoming();
+        enrichWithOrganizerNames(events);
+        return events;
     }
 
     public PublicEventDetailRes getPublicDetail(Long id, String urn) {

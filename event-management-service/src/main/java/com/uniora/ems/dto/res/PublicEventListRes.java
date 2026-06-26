@@ -29,4 +29,6 @@ public class PublicEventListRes {
     private boolean isFeatured;
     private boolean isFree;
     private BigDecimal minPrice;
+    private Long organizerId;
+    private String organizerName;
 }

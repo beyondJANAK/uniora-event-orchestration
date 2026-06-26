@@ -1,6 +1,7 @@
 package com.uniora.ems.controller;
 
 import com.uniora.ems.constants.ApiConstants;
+import com.uniora.ems.dto.req.CancelBookingReq;
 import com.uniora.ems.dto.req.CreateBookingReq;
 import com.uniora.ems.dto.req.InitiatePaymentReq;
 import com.uniora.ems.service.BookingService;
@@ -49,5 +50,11 @@ public class BookingController extends BaseController {
     @GetMapping(ApiConstants.Booking.RECEIPT)
     public ResponseEntity<GlobalApiRes<?>> getReceipt(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         return ResponseEntity.ok(successResponse(bookingService.getReceipt(id, urn), Message.SUCCESS, "Receipt fetched"));
+    }
+
+    @PostMapping(ApiConstants.Booking.CANCEL)
+    public ResponseEntity<GlobalApiRes<?>> cancel(@PathVariable Long id, @RequestBody(required = false) GlobalApiReq<CancelBookingReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        bookingService.cancelBooking(id, req != null ? req.getData() : null, urn);
+        return ResponseEntity.ok(successResponse(null, Message.SUCCESS, "Booking cancelled"));
     }
 }

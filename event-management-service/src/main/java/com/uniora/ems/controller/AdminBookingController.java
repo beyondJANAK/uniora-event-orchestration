@@ -2,6 +2,7 @@ package com.uniora.ems.controller;
 
 import com.uniora.ems.constants.ApiConstants;
 import com.uniora.ems.dto.req.AdminBookingFilterReq;
+import com.uniora.ems.dto.req.MarkRefundedReq;
 import com.uniora.ems.dto.req.PlatformSettingReq;
 import com.uniora.ems.dto.req.RecordPayoutReq;
 import com.uniora.ems.service.AdminBookingService;
@@ -51,5 +52,10 @@ public class AdminBookingController extends BaseController {
     @PostMapping(ApiConstants.AdminBooking.ORGANIZER_PAYOUTS_URL)
     public ResponseEntity<GlobalApiRes<?>> recordPayout(@PathVariable Long organizerId, @RequestBody GlobalApiReq<RecordPayoutReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         return ResponseEntity.ok(successResponse(adminBookingService.recordPayout(organizerId, req.getData(), urn), Message.SAVE, "Payout"));
+    }
+
+    @PostMapping(ApiConstants.AdminBooking.ADMIN_BOOKING_REFUND)
+    public ResponseEntity<GlobalApiRes<?>> markRefunded(@PathVariable Long id, @RequestBody(required = false) GlobalApiReq<MarkRefundedReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(successResponse(adminBookingService.markRefunded(id, req != null ? req.getData() : null, urn), Message.UPDATE, "Booking refunded"));
     }
 }

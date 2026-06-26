@@ -1,6 +1,7 @@
 package com.uniora.ems.service;
 
 import com.uniora.ems.dto.req.BookingItemReq;
+import com.uniora.ems.dto.req.CancelBookingReq;
 import com.uniora.ems.dto.req.CreateBookingReq;
 import com.uniora.ems.dto.req.InitiatePaymentReq;
 import com.uniora.ems.dto.res.BookingItemRes;
@@ -358,6 +359,43 @@ public class BookingService {
                 .build();
     }
 
+    @Transactional
+    public void cancelBooking(Long bookingId, CancelBookingReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Booking booking = EntityLookupUtil.findByIdOrThrow(bookingRepository, bookingId, "Booking");
+        assertOwnsBooking(booking);
+
+        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.REFUNDED || booking.getStatus() == BookingStatus.EXPIRED) {
+            throw new BadRequestException("This booking cannot be cancelled in its current state");
+        }
+
+        List<BookingItem> items = bookingItemRepository.findByBookingId(booking.getId());
+
+        if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+            for (BookingItem item : items) {
+                TicketType ticketType = EntityLookupUtil.findByIdOrThrow(ticketTypeRepository, item.getTicketTypeId(), "Ticket type");
+                ticketType.setReservedQuantity(Math.max(0, ticketType.getReservedQuantity() - item.getQuantity()));
+                ticketTypeRepository.save(ticketType);
+            }
+        } else if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            int totalQuantity = 0;
+            for (BookingItem item : items) {
+                TicketType ticketType = EntityLookupUtil.findByIdOrThrow(ticketTypeRepository, item.getTicketTypeId(), "Ticket type");
+                ticketType.setSoldQuantity(Math.max(0, ticketType.getSoldQuantity() - item.getQuantity()));
+                ticketTypeRepository.save(ticketType);
+                totalQuantity += item.getQuantity();
+            }
+            Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
+            event.setTotalBooked(Math.max(0, event.getTotalBooked() - totalQuantity));
+            eventRepository.save(event);
+        }
+
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(LocalDateTime.now());
+        booking.setCancelledReason(req != null && req.getReason() != null ? req.getReason() : "Cancelled by customer");
+        bookingRepository.save(booking);
+    }
+
     // Called by TicketReservationScheduler - finds PENDING_PAYMENT bookings past their hold
     // window, marks them EXPIRED, and releases the ticket quantities they had reserved.
     @Transactional
@@ -397,6 +435,10 @@ public class BookingService {
                 .totalAmount(booking.getTotalAmount())
                 .status(booking.getStatus().name())
                 .createdDate(booking.getCreatedDate())
+                .cancelledAt(booking.getCancelledAt())
+                .cancelledReason(booking.getCancelledReason())
+                .refundedAt(booking.getRefundedAt())
+                .refundNote(booking.getRefundNote())
                 .build();
     }
 
@@ -418,6 +460,8 @@ public class BookingService {
                 .contactPhone(booking.getContactPhone())
                 .expiresAt(booking.getExpiresAt())
                 .createdDate(booking.getCreatedDate())
+                .cancelledAt(booking.getCancelledAt())
+                .cancelledReason(booking.getCancelledReason())
                 .items(items.stream().map(this::toBookingItemRes).toList())
                 .latestPayment(latestPayment != null ? toPaymentRes(latestPayment) : null)
                 .build();
