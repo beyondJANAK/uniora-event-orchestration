@@ -24,6 +24,12 @@ public class GlobalAppConstants {
             "/api/v1/events/featured",
             "/api/v1/events/upcoming",
             "/api/v1/events/*/public",
+            "/api/v1/events/*/feedback",
+            "/api/v1/events/*/feedback/summary",
+            // Payment gateway callbacks - eSewa/Khalti redirect the customer's browser directly
+            // here, with no Uniora auth token attached. Verification happens inside the handler
+            // itself (signature + status-check), not via the shared JWT gate.
+            "/api/v1/bookings/payment/**",
             "/api/v1/staff-access",
             "/api/v1/staff-access/accept",
             "/api/v1/staff-access/decline",

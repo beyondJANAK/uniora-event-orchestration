@@ -40,17 +40,6 @@ spring:
               filters:
                 - StripPrefix=1
 
-            - id: booking
-              uri: lb://booking-management-service
-              predicates:
-                - Path=/booking/**
-              filters:
-                - StripPrefix=1
-                - name: CircuitBreaker
-                  args:
-                    name: bookingServiceCB
-                    fallbackUri: forward:/fallback/booking-service
-
             - id: event
               uri: lb://event-management-service
               predicates:

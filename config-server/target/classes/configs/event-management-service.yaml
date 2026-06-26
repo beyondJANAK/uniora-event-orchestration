@@ -36,9 +36,25 @@ spring:
 
 app:
   frontend-url: http://localhost:3000
+  # Publicly-reachable base URL gateways redirect the customer's browser back to after
+  # payment (through the gateway, hence the /event prefix - StripPrefix=1 strips it before
+  # this service ever sees the request, same as every other inbound route).
+  api-base-url: http://localhost:8080/event
 
 services:
   auth-service:
     url: http://localhost:8090
   object-storage-service:
     url: http://localhost:8092
+  esewa:
+    form-url: https://rc-epay.esewa.com.np/api/epay/main/v2/form
+    status-url: https://rc.esewa.com.np/api/epay/transaction/status/
+    product-code: EPAYTEST
+    # Documented eSewa sandbox secret key (developer.esewa.com.np/pages/Test-credentials).
+    secret-key: "8gBm/:&EnhH.1/q"
+  khalti:
+    base-url: https://dev.khalti.com/api/v2
+    # Sandbox secret key from test-admin.khalti.com (Settings > Keys > "Live secret key" -
+    # that label refers to API key versioning, not production; this merchant account itself
+    # only exists in Khalti's sandbox).
+    secret-key: "02660c29faea4632a6029560fa575101"

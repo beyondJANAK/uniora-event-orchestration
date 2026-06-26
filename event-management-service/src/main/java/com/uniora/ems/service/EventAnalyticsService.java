@@ -7,8 +7,13 @@ import com.uniora.ems.dto.res.StatusBreakdownRes;
 import com.uniora.ems.dto.res.TicketBreakdownRes;
 import com.uniora.ems.dto.res.TicketTypeCheckinRes;
 import com.uniora.ems.dto.res.TicketTypeRes;
+import com.uniora.ems.entity.Booking;
+import com.uniora.ems.entity.BookingItem;
 import com.uniora.ems.entity.Event;
+import com.uniora.ems.enums.BookingStatus;
 import com.uniora.ems.enums.StaffStatus;
+import com.uniora.ems.repo.BookingItemRepository;
+import com.uniora.ems.repo.BookingRepository;
 import com.uniora.ems.repo.EventRepository;
 import com.uniora.ems.repo.EventStaffRepository;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
@@ -21,7 +26,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +39,8 @@ public class EventAnalyticsService {
     private final EventRepository eventRepository;
     private final EventStaffRepository eventStaffRepository;
     private final TicketTypeService ticketTypeService;
+    private final BookingRepository bookingRepository;
+    private final BookingItemRepository bookingItemRepository;
     private final AuthenticatedUser authenticatedUser;
     private final String className = this.getClass().getName();
 
@@ -73,9 +84,22 @@ public class EventAnalyticsService {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");
         assertCanView(event);
-        // Per-day sales records live in booking-management-service (not in this service's schema);
-        // this service can only report aggregate sold/revenue counters, not a daily breakdown.
-        return List.of();
+
+        List<Booking> confirmed = bookingRepository.findByEventId(eventId).stream()
+                .filter(b -> b.getStatus() == BookingStatus.CONFIRMED)
+                .toList();
+
+        Map<LocalDate, SalesTrendPointRes> byDay = new TreeMap<>();
+        for (Booking booking : confirmed) {
+            LocalDate day = booking.getCreatedDate().toLocalDate();
+            List<BookingItem> items = bookingItemRepository.findByBookingId(booking.getId());
+            int quantity = items.stream().mapToInt(BookingItem::getQuantity).sum();
+            SalesTrendPointRes point = byDay.computeIfAbsent(day, d -> SalesTrendPointRes.builder().date(d).ticketsSold(0).revenue(BigDecimal.ZERO).build());
+            point.setTicketsSold(point.getTicketsSold() + quantity);
+            point.setRevenue(point.getRevenue().add(booking.getTotalAmount()));
+        }
+
+        return byDay.values().stream().sorted(Comparator.comparing(SalesTrendPointRes::getDate)).toList();
     }
 
     public CheckinStatsRes getCheckinStats(Long eventId, String urn) {

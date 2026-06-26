@@ -1,0 +1,88 @@
+package com.uniora.ems.entity;
+
+import com.uniora.ems.enums.BookingStatus;
+import com.uniora.shared_library.base.entity.AuditActiveEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.SequenceGenerator;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@Builder
+@Entity
+@Table(name = "bookings")
+@AllArgsConstructor
+@NoArgsConstructor
+public class Booking extends AuditActiveEntity {
+
+    @Id
+    @SequenceGenerator(name = "booking_seq_gen", sequenceName = "booking_seq", allocationSize = 1)
+    @GeneratedValue(generator = "booking_seq_gen", strategy = GenerationType.SEQUENCE)
+    private Long id;
+
+    @Column(name = "event_id", nullable = false)
+    private Long eventId;
+
+    @Column(name = "customer_id", nullable = false)
+    private Long customerId;
+
+    // Set right after insert (UNI + zero-padded id) since it depends on the generated id.
+    @Column(name = "booking_number", unique = true)
+    private String bookingNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private BookingStatus status;
+
+    @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmount;
+
+    @Column(name = "platform_fee_percentage", precision = 5, scale = 2)
+    private BigDecimal platformFeePercentage;
+
+    @Column(name = "platform_fee_amount", precision = 12, scale = 2)
+    private BigDecimal platformFeeAmount;
+
+    @Column(name = "organizer_net_amount", precision = 12, scale = 2)
+    private BigDecimal organizerNetAmount;
+
+    @Column(name = "currency_id")
+    private Long currencyId;
+
+    @Column(name = "contact_name", nullable = false)
+    private String contactName;
+
+    @Column(name = "contact_email", nullable = false)
+    private String contactEmail;
+
+    @Column(name = "contact_phone", length = 20)
+    private String contactPhone;
+
+    // Hold deadline while PENDING_PAYMENT; TicketReservationScheduler expires/releases past this.
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
+    // Set once swept into a Payout batch; null means still pending payout.
+    @Column(name = "payout_id")
+    private Long payoutId;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "cancelled_reason", length = 500)
+    private String cancelledReason;
+}

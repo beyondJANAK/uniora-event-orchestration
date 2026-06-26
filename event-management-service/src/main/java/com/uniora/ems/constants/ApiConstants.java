@@ -98,4 +98,34 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String TICKET_CATEGORIES = "/ticket-categories";
         public static final String CURRENCIES = "/currencies";
     }
+
+    public static class Booking {
+        public static final String BOOKINGS_URL = API_VERSION + "/bookings";
+        public static final String BY_ID = Generic.FETCH_BY_ID;
+        public static final String MY = "/my";
+        public static final String INITIATE_PAYMENT = Generic.FETCH_BY_ID + "/initiate-payment";
+        public static final String RECEIPT = Generic.FETCH_BY_ID + "/receipt";
+        public static final String PAYMENT_CALLBACK = "/payment/{gateway}/callback";
+    }
+
+    public static class Feedback {
+        public static final String FEEDBACK_URL = API_VERSION + "/events/{eventId}/feedback";
+        public static final String SUMMARY = "/summary";
+        // Separate from the (public, whitelisted) GET on FEEDBACK_URL so the whitelist's
+        // path-only matching can't accidentally permit unauthenticated submissions too.
+        public static final String SUBMIT = "/submit";
+    }
+
+    public static class OrganizerRevenue {
+        public static final String REVENUE_SUMMARY_URL = API_VERSION + "/organizer/revenue/summary";
+        public static final String EVENT_BOOKINGS_URL = API_VERSION + "/organizer/revenue/events/{eventId}/bookings";
+        public static final String PAYOUT_ACCOUNT_URL = API_VERSION + "/organizer/payout-account";
+    }
+
+    public static class AdminBooking {
+        public static final String ADMIN_BOOKINGS_URL = API_VERSION + "/admin/bookings";
+        public static final String PLATFORM_SETTINGS_URL = API_VERSION + "/admin/platform-settings";
+        public static final String ORGANIZER_EARNINGS_URL = API_VERSION + "/admin/organizers/{organizerId}/earnings";
+        public static final String ORGANIZER_PAYOUTS_URL = API_VERSION + "/admin/organizers/{organizerId}/payouts";
+    }
 }
