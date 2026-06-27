@@ -118,6 +118,13 @@ public class BookingService {
             if (quantity < ticketType.getMinPerOrder() || (ticketType.getMaxPerOrder() > 0 && quantity > ticketType.getMaxPerOrder())) {
                 throw new BadRequestException("Quantity for " + ticketType.getName() + " must be between " + ticketType.getMinPerOrder() + " and " + ticketType.getMaxPerOrder());
             }
+            LocalDateTime now = LocalDateTime.now();
+            if (ticketType.getSaleStartDate() != null && now.isBefore(ticketType.getSaleStartDate())) {
+                throw new BadRequestException("Tickets for \"" + ticketType.getName() + "\" are not on sale yet");
+            }
+            if (ticketType.getSaleEndDate() != null && now.isAfter(ticketType.getSaleEndDate())) {
+                throw new BadRequestException("Tickets for \"" + ticketType.getName() + "\" are no longer on sale");
+            }
             int available = ticketType.getTotalQuantity() - ticketType.getSoldQuantity() - ticketType.getReservedQuantity();
             if (quantity > available) {
                 throw new BadRequestException("Not enough tickets available for " + ticketType.getName());
@@ -369,6 +376,13 @@ public class BookingService {
             throw new BadRequestException("This booking cannot be cancelled in its current state");
         }
 
+        // Block cancellation within 24 hours of event start.
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
+        LocalDateTime eventStart = LocalDateTime.of(event.getStartDate(), event.getStartTime());
+        if (LocalDateTime.now().plusHours(24).isAfter(eventStart)) {
+            throw new BadRequestException("Bookings cannot be cancelled within 24 hours of the event start time");
+        }
+
         List<BookingItem> items = bookingItemRepository.findByBookingId(booking.getId());
 
         if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
@@ -385,15 +399,38 @@ public class BookingService {
                 ticketTypeRepository.save(ticketType);
                 totalQuantity += item.getQuantity();
             }
-            Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
             event.setTotalBooked(Math.max(0, event.getTotalBooked() - totalQuantity));
             eventRepository.save(event);
+            // If the event was SOLD_OUT, freed tickets may open slots again — revert to PUBLISHED.
+            if (event.getStatus() == EventStatus.SOLD_OUT) {
+                event.setStatus(EventStatus.PUBLISHED);
+                eventRepository.save(event);
+            }
+            // Capture refund account details provided by the customer.
+            if (req != null) {
+                booking.setRefundAccountType(req.getRefundAccountType());
+                booking.setRefundBankName(req.getRefundBankName());
+                booking.setRefundAccountHolderName(req.getRefundAccountHolderName());
+                booking.setRefundAccountNumber(req.getRefundAccountNumber());
+                booking.setRefundWalletId(req.getRefundWalletId());
+            }
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(LocalDateTime.now());
         booking.setCancelledReason(req != null && req.getReason() != null ? req.getReason() : "Cancelled by customer");
         bookingRepository.save(booking);
+
+        notificationPublisher.publish(NotificationEvent.builder()
+                .recipientEmail(booking.getContactEmail())
+                .recipientName(booking.getContactName())
+                .templateName(NotificationTemplateName.BOOKING_CANCELLED)
+                .channels(Set.of(NotificationChannel.EMAIL))
+                .variables(Map.of(
+                        "userName", booking.getContactName(),
+                        "bookingNumber", booking.getBookingNumber(),
+                        "eventTitle", event.getTitle()))
+                .build());
     }
 
     // Called by TicketReservationScheduler - finds PENDING_PAYMENT bookings past their hold

@@ -53,6 +53,9 @@ public class EventStaff extends AuditActiveEntity {
     @Column(name = "assignment_note", length = 500)
     private String assignmentNote;
 
+    @Column(name = "can_scan_tickets", columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean canScanTickets;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private StaffStatus status;
@@ -63,8 +66,6 @@ public class EventStaff extends AuditActiveEntity {
     @Column(name = "invitation_expires_at")
     private LocalDateTime invitationExpiresAt;
 
-    // Optional override of the operational validity window. Null means "defaults to the
-    // event's own start/end" (always the case for GATE_KEEPER, regardless of these values).
     @Column(name = "assignment_start_at")
     private LocalDateTime assignmentStartAt;
 

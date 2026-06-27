@@ -19,4 +19,6 @@ public class OrganizerEarningsRes {
     private BigDecimal pendingAmount;
     private int pendingBookingCount;
     private List<PayoutRes> payoutHistory;
+    private PayoutAccountRes payoutAccount;
+    private boolean hasUncompletedEvents;
 }

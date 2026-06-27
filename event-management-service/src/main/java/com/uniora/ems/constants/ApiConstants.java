@@ -38,6 +38,7 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String SEARCH_USER = "/search-user";
         public static final String UPDATE_DATES = Generic.FETCH_BY_ID + "/dates";
         public static final String UPDATE_ROLE = Generic.FETCH_BY_ID + "/role";
+        public static final String TOGGLE_SCAN = Generic.FETCH_BY_ID + "/scan-permission";
     }
 
     public static class StaffAccess {
@@ -69,11 +70,17 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String CHECKIN_STATS = "/checkin-stats";
     }
 
+    public static class Checkin {
+        public static final String SCAN_URL = API_VERSION + "/events/{eventId}/scan";
+    }
+
     public static class AdminEvent {
         public static final String ADMIN_EVENTS_URL = API_VERSION + "/admin/events";
         public static final String BY_ID = Generic.FETCH_BY_ID;
         public static final String FEATURE = Generic.FETCH_BY_ID + "/feature";
         public static final String STATUS = Generic.FETCH_BY_ID + "/status";
+        public static final String APPROVE = Generic.FETCH_BY_ID + "/approve";
+        public static final String REJECT = Generic.FETCH_BY_ID + "/reject";
     }
 
     public static class AdminMaster {
@@ -119,8 +126,15 @@ public class ApiConstants extends GlobalApiConstants {
 
     public static class OrganizerRevenue {
         public static final String REVENUE_SUMMARY_URL = API_VERSION + "/organizer/revenue/summary";
+        public static final String ALL_BOOKINGS_URL = API_VERSION + "/organizer/revenue/bookings";
         public static final String EVENT_BOOKINGS_URL = API_VERSION + "/organizer/revenue/events/{eventId}/bookings";
+        public static final String PAYOUT_HISTORY_URL = API_VERSION + "/organizer/revenue/payouts";
         public static final String PAYOUT_ACCOUNT_URL = API_VERSION + "/organizer/payout-account";
+    }
+
+    public static class AdminStaff {
+        public static final String ADMIN_STAFF_URL = API_VERSION + "/admin/staff";
+        public static final String BY_ID = Generic.FETCH_BY_ID;
     }
 
     public static class AdminBooking {
@@ -129,5 +143,22 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String PLATFORM_SETTINGS_URL = API_VERSION + "/admin/platform-settings";
         public static final String ORGANIZER_EARNINGS_URL = API_VERSION + "/admin/organizers/{organizerId}/earnings";
         public static final String ORGANIZER_PAYOUTS_URL = API_VERSION + "/admin/organizers/{organizerId}/payouts";
+    }
+
+    public static class AdminDashboard {
+        public static final String ADMIN_DASHBOARD_URL = API_VERSION + "/admin/dashboard";
+    }
+
+    public static class OrganizerDashboard {
+        public static final String ORGANIZER_DASHBOARD_URL = API_VERSION + "/organizer/dashboard";
+    }
+
+    public static class VolunteerTask {
+        public static final String TASKS_URL = API_VERSION + "/events/{eventId}/tasks";
+        public static final String BY_ID = Generic.FETCH_BY_ID;
+        public static final String ASSIGN = Generic.FETCH_BY_ID + "/assign";
+        public static final String STATUS = Generic.FETCH_BY_ID + "/status";
+        public static final String STAFF_TASKS_URL = API_VERSION + "/staff/me/tasks";
+        public static final String STAFF_TASK_STATUS = API_VERSION + "/staff/tasks/{taskId}/status";
     }
 }

@@ -5,14 +5,20 @@ import com.uniora.ems.dto.req.MarkRefundedReq;
 import com.uniora.ems.dto.req.RecordPayoutReq;
 import com.uniora.ems.dto.res.BookingListRes;
 import com.uniora.ems.dto.res.OrganizerEarningsRes;
+import com.uniora.ems.dto.res.PayoutAccountRes;
 import com.uniora.ems.dto.res.PayoutRes;
 import com.uniora.ems.entity.Booking;
 import com.uniora.ems.entity.Event;
+import com.uniora.ems.entity.OrganizerPayoutAccount;
 import com.uniora.ems.entity.Payout;
-import com.uniora.shared_library.utils.EntityLookupUtil;
 import com.uniora.ems.enums.BookingStatus;
+import com.uniora.ems.enums.EventStatus;
+import com.uniora.ems.enums.PaymentStatus;
+import com.uniora.shared_library.utils.EntityLookupUtil;
 import com.uniora.ems.repo.BookingRepository;
 import com.uniora.ems.repo.EventRepository;
+import com.uniora.ems.repo.OrganizerPayoutAccountRepository;
+import com.uniora.ems.repo.PaymentRepository;
 import com.uniora.ems.repo.PayoutRepository;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
 import com.uniora.shared_library.constants.GlobalAppConstants;
@@ -42,7 +48,9 @@ public class AdminBookingService {
 
     private final BookingRepository bookingRepository;
     private final EventRepository eventRepository;
+    private final PaymentRepository paymentRepository;
     private final PayoutRepository payoutRepository;
+    private final OrganizerPayoutAccountRepository payoutAccountRepository;
     private final AuthenticatedUser authenticatedUser;
     private final NotificationPublisher notificationPublisher;
     private final String className = this.getClass().getName();
@@ -58,7 +66,8 @@ public class AdminBookingService {
 
     public OrganizerEarningsRes getOrganizerEarnings(Long organizerId, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        List<Long> eventIds = eventRepository.findByOrganizerId(organizerId).stream().map(Event::getId).toList();
+        List<Event> events = eventRepository.findByOrganizerId(organizerId);
+        List<Long> eventIds = events.stream().map(Event::getId).toList();
         List<Booking> pending = eventIds.isEmpty() ? List.of() : bookingRepository.findByEventIdIn(eventIds).stream()
                 .filter(b -> b.getStatus() == BookingStatus.CONFIRMED && b.getPayoutId() == null)
                 .toList();
@@ -68,37 +77,67 @@ public class AdminBookingService {
                 .map(p -> PayoutRes.builder().id(p.getId()).amount(p.getAmount()).bookingCount(p.getBookingCount()).note(p.getNote()).paidAt(p.getPaidAt()).build())
                 .toList();
 
+        OrganizerPayoutAccount account = payoutAccountRepository.findByOrganizerId(organizerId).orElse(null);
+        PayoutAccountRes payoutAccountRes = account == null ? null : PayoutAccountRes.builder()
+                .organizerId(account.getOrganizerId())
+                .payoutMethod(account.getPayoutMethod() != null ? account.getPayoutMethod().name() : null)
+                .bankName(account.getBankName())
+                .accountHolderName(account.getAccountHolderName())
+                .accountNumber(account.getAccountNumber())
+                .walletId(account.getWalletId())
+                .build();
+
+        // Check if any events with unpaid-out confirmed bookings are not yet completed.
+        boolean hasUncompletedEvents = !pending.isEmpty() && pending.stream().anyMatch(b ->
+                events.stream().filter(e -> e.getId().equals(b.getEventId()))
+                        .anyMatch(e -> e.getStatus() != EventStatus.COMPLETED));
+
         return OrganizerEarningsRes.builder()
                 .organizerId(organizerId)
                 .pendingAmount(pendingAmount)
                 .pendingBookingCount(pending.size())
                 .payoutHistory(history)
+                .payoutAccount(payoutAccountRes)
+                .hasUncompletedEvents(hasUncompletedEvents)
                 .build();
     }
 
     @Transactional
     public PayoutRes recordPayout(Long organizerId, RecordPayoutReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        List<Long> eventIds = eventRepository.findByOrganizerId(organizerId).stream().map(Event::getId).toList();
+        OrganizerPayoutAccount account = payoutAccountRepository.findByOrganizerId(organizerId).orElse(null);
+        if (account == null) {
+            throw new BadRequestException("This organizer has not set up a payout account. Ask them to add their payout account details before processing a payout.");
+        }
+        List<Event> events = eventRepository.findByOrganizerId(organizerId);
+        List<Long> eventIds = events.stream().map(Event::getId).toList();
         List<Booking> pending = eventIds.isEmpty() ? List.of() : bookingRepository.findByEventIdIn(eventIds).stream()
                 .filter(b -> b.getStatus() == BookingStatus.CONFIRMED && b.getPayoutId() == null)
                 .toList();
         if (pending.isEmpty()) {
             throw new BadRequestException("This organizer has no pending earnings to pay out");
         }
+        // Only pay out earnings from completed events.
+        List<Booking> payable = pending.stream().filter(b ->
+                events.stream().filter(e -> e.getId().equals(b.getEventId()))
+                        .anyMatch(e -> e.getStatus() == EventStatus.COMPLETED))
+                .toList();
+        if (payable.isEmpty()) {
+            throw new BadRequestException("Payouts can only be processed after the event has been completed. No completed events with pending earnings found.");
+        }
 
-        BigDecimal amount = pending.stream().map(Booking::getOrganizerNetAmount).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal amount = payable.stream().map(Booking::getOrganizerNetAmount).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         Payout payout = Payout.builder()
                 .organizerId(organizerId)
                 .amount(amount)
-                .bookingCount(pending.size())
+                .bookingCount(payable.size())
                 .note(req.getNote())
                 .paidAt(LocalDateTime.now())
                 .paidBy(authenticatedUser.getId())
                 .build();
         payout = payoutRepository.save(payout);
 
-        for (Booking booking : pending) {
+        for (Booking booking : payable) {
             booking.setPayoutId(payout.getId());
             bookingRepository.save(booking);
         }
@@ -122,15 +161,37 @@ public class AdminBookingService {
         if (booking.getStatus() != BookingStatus.CANCELLED) {
             throw new BadRequestException("Only cancelled bookings can be marked as refunded");
         }
+        boolean wasEverPaid = paymentRepository.findByBookingId(bookingId).stream()
+                .anyMatch(p -> p.getStatus() == PaymentStatus.SUCCESS);
+        if (!wasEverPaid) {
+            throw new BadRequestException("This booking was never paid — no refund is applicable");
+        }
         booking.setStatus(BookingStatus.REFUNDED);
         booking.setRefundedAt(LocalDateTime.now());
-        booking.setRefundNote(req != null && req.getNote() != null ? req.getNote() : null);
+        String refundNote = req != null && req.getNote() != null ? req.getNote() : "";
+        booking.setRefundNote(refundNote.isBlank() ? null : refundNote);
         bookingRepository.save(booking);
+
+        Event event = eventRepository.findById(booking.getEventId()).orElse(null);
+        notificationPublisher.publish(NotificationEvent.builder()
+                .recipientEmail(booking.getContactEmail())
+                .recipientName(booking.getContactName())
+                .templateName(NotificationTemplateName.REFUND_PROCESSED)
+                .channels(Set.of(NotificationChannel.EMAIL))
+                .variables(Map.of(
+                        "userName", booking.getContactName(),
+                        "bookingNumber", booking.getBookingNumber(),
+                        "eventTitle", event != null ? event.getTitle() : "",
+                        "refundNote", refundNote))
+                .build());
+
         return toBookingListRes(booking);
     }
 
     private BookingListRes toBookingListRes(Booking booking) {
         Event event = eventRepository.findById(booking.getEventId()).orElse(null);
+        boolean paymentConfirmed = paymentRepository.findByBookingId(booking.getId()).stream()
+                .anyMatch(p -> p.getStatus() == PaymentStatus.SUCCESS);
         return BookingListRes.builder()
                 .id(booking.getId())
                 .bookingNumber(booking.getBookingNumber())
@@ -145,6 +206,8 @@ public class AdminBookingService {
                 .cancelledReason(booking.getCancelledReason())
                 .refundedAt(booking.getRefundedAt())
                 .refundNote(booking.getRefundNote())
+                .paymentConfirmed(paymentConfirmed)
+                .payoutId(booking.getPayoutId())
                 .build();
     }
 }

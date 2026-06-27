@@ -30,4 +30,6 @@ public class BookingListRes {
     private String cancelledReason;
     private LocalDateTime refundedAt;
     private String refundNote;
+    private boolean paymentConfirmed;
+    private Long payoutId;
 }

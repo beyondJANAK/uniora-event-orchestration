@@ -19,4 +19,5 @@ public class EventStaffReq {
     @ValidEnum(enumClass = EventRole.class)
     private String eventRole;
     private String assignmentNote;
+    private boolean canScanTickets;
 }

@@ -64,8 +64,8 @@ public class EventController extends BaseController {
     public ResponseEntity<GlobalApiRes<?>> publishEvent(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         return ResponseEntity.ok(
                 successResponse(
-                        eventService.publishEvent(id, urn),
-                        Message.UPDATE, "Event published"));
+                        eventService.submitForApproval(id, urn),
+                        Message.UPDATE, "Event submitted for approval"));
     }
 
     @PostMapping(ApiConstants.Event.CANCEL)

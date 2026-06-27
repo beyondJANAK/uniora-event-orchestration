@@ -197,10 +197,10 @@ public class NotificationService {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         return PaginatedResHandler.getPaginatedData(
                 notificationMapper.getAllNotificationLogs(
+                        req.getPagination(),
                         req.getSearchValue() == null ? "" : req.getSearchValue(),
                         req.getType(),
-                        req.getStatus(),
-                        req.getPagination()
+                        req.getStatus()
                 )
         );
     }

@@ -2,6 +2,7 @@ package com.uniora.ems.controller;
 
 import com.uniora.ems.constants.ApiConstants;
 import com.uniora.ems.dto.req.AdminEventFilterReq;
+import com.uniora.ems.dto.req.ApproveEventReq;
 import com.uniora.ems.dto.req.ForceStatusChangeReq;
 import com.uniora.ems.service.AdminEventService;
 import com.uniora.shared_library.base.controller.BaseController;
@@ -57,5 +58,21 @@ public class AdminEventController extends BaseController {
                 successResponse(
                         adminEventService.forceStatusChange(id, req.getData(), urn),
                         Message.UPDATE, "Event status"));
+    }
+
+    @PostMapping(ApiConstants.AdminEvent.APPROVE)
+    public ResponseEntity<GlobalApiRes<?>> approveEvent(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminEventService.approveEvent(id, urn),
+                        Message.UPDATE, "Event approved"));
+    }
+
+    @PostMapping(ApiConstants.AdminEvent.REJECT)
+    public ResponseEntity<GlobalApiRes<?>> rejectEvent(@PathVariable Long id, @Valid @RequestBody GlobalApiReq<ApproveEventReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        adminEventService.rejectEvent(id, req.getData(), urn),
+                        Message.UPDATE, "Event rejected"));
     }
 }

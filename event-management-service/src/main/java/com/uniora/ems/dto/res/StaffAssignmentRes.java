@@ -22,4 +22,5 @@ public class StaffAssignmentRes {
     private LocalDateTime validFrom;
     private LocalDateTime validTo;
     private boolean currentlyValid;
+    private boolean canScanTickets;
 }

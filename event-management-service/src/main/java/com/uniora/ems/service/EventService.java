@@ -12,18 +12,29 @@ import com.uniora.ems.entity.EventTag;
 import com.uniora.ems.entity.Venue;
 import com.uniora.ems.enums.EventStatus;
 import com.uniora.ems.mapper.EventMapper;
+import com.uniora.ems.entity.Booking;
+import com.uniora.ems.entity.BookingItem;
+import com.uniora.ems.entity.TicketType;
+import com.uniora.ems.enums.BookingStatus;
+import com.uniora.ems.repo.BookingItemRepository;
+import com.uniora.ems.repo.BookingRepository;
 import com.uniora.ems.repo.CurrencyRepository;
 import com.uniora.ems.repo.EventCategoryRepository;
 import com.uniora.ems.repo.EventRepository;
 import com.uniora.ems.repo.EventTagRepository;
 import com.uniora.ems.repo.EventTypeRepository;
+import com.uniora.ems.repo.TicketTypeRepository;
 import com.uniora.ems.repo.VenueRepository;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
 import com.uniora.shared_library.constants.GlobalAppConstants;
+import com.uniora.shared_library.dto.event.NotificationEvent;
 import com.uniora.shared_library.dto.res.PaginatedRes;
+import com.uniora.shared_library.enums.notification.NotificationChannel;
+import com.uniora.shared_library.enums.notification.NotificationTemplateName;
 import com.uniora.shared_library.exception.AccessDeniedException;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.exception.ResourceNotFoundException;
+import com.uniora.shared_library.messaging.NotificationPublisher;
 import com.uniora.shared_library.utils.EntityLookupUtil;
 import com.uniora.shared_library.utils.common.AppUtil;
 import com.uniora.shared_library.utils.common.LOG;
@@ -35,6 +46,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -48,10 +61,14 @@ public class EventService {
     private final EventCategoryRepository eventCategoryRepository;
     private final VenueRepository venueRepository;
     private final CurrencyRepository currencyRepository;
+    private final TicketTypeRepository ticketTypeRepository;
+    private final BookingRepository bookingRepository;
+    private final BookingItemRepository bookingItemRepository;
     private final TicketTypeService ticketTypeService;
     private final AuthServiceClient authServiceClient;
     private final NullAwareBeanUtils nullAwareBeanUtils;
     private final AuthenticatedUser authenticatedUser;
+    private final NotificationPublisher notificationPublisher;
     private final String className = this.getClass().getName();
 
     @Transactional
@@ -77,6 +94,13 @@ public class EventService {
             event = EntityLookupUtil.findByIdOrThrow(eventRepository, req.getId(), "Event");
             assertOwnership(event);
             assertNotTerminal(event);
+            // Block edits on non-draft events within 24 hours of start.
+            if (event.getStatus() != EventStatus.DRAFT) {
+                LocalDateTime eventStart = LocalDateTime.of(event.getStartDate(), event.getStartTime());
+                if (LocalDateTime.now().plusHours(24).isAfter(eventStart)) {
+                    throw new BadRequestException("Events cannot be edited within 24 hours of the start time");
+                }
+            }
             if (event.getStatus() == EventStatus.DRAFT && !event.getTitle().equals(req.getTitle())) {
                 event.setSlug(generateSlug(req.getTitle()));
             }
@@ -126,23 +150,24 @@ public class EventService {
     }
 
     @Transactional
-    public Long publishEvent(Long id, String urn) {
+    public Long submitForApproval(Long id, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, id, "Event");
         assertOwnership(event);
         if (event.getStatus() != EventStatus.DRAFT) {
-            throw new BadRequestException("Only draft events can be published");
+            throw new BadRequestException("Only draft events can be submitted for approval");
         }
         if (event.getCoverImageId() == null) {
-            throw new BadRequestException("Cover image is required to publish an event");
+            throw new BadRequestException("Cover image is required before submitting for approval");
         }
         if (event.getVenueId() == null) {
-            throw new BadRequestException("Venue is required to publish an event");
+            throw new BadRequestException("Venue is required before submitting for approval");
         }
-        if (ticketTypeService.countActiveTicketTypes(id) < 1) {
-            throw new BadRequestException("At least one active ticket type with available quantity is required to publish an event");
+        if (!event.isFree() && ticketTypeService.countActiveTicketTypes(id) < 1) {
+            throw new BadRequestException("At least one active ticket type is required before submitting for approval");
         }
-        event.setStatus(EventStatus.PUBLISHED);
+        event.setStatus(EventStatus.PENDING_APPROVAL);
+        event.setRejectionReason(null);
         return eventRepository.save(event).getId();
     }
 
@@ -155,7 +180,40 @@ public class EventService {
         event.setStatus(EventStatus.CANCELLED);
         event.setCancellationReason(req.getReason());
         event.setCancelledAt(LocalDateTime.now());
-        return eventRepository.save(event).getId();
+        eventRepository.save(event);
+
+        // Cancel all active bookings for this event.
+        String cancelMsg = "Event cancelled by organizer: " + req.getReason();
+        List<Booking> active = bookingRepository.findByEventId(event.getId()).stream()
+                .filter(b -> b.getStatus() == BookingStatus.PENDING_PAYMENT || b.getStatus() == BookingStatus.CONFIRMED)
+                .toList();
+        for (Booking booking : active) {
+            boolean wasConfirmed = booking.getStatus() == BookingStatus.CONFIRMED;
+            if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+                bookingItemRepository.findByBookingId(booking.getId()).forEach(item -> {
+                    TicketType tt = EntityLookupUtil.findByIdOrThrow(ticketTypeRepository, item.getTicketTypeId(), "Ticket type");
+                    tt.setReservedQuantity(Math.max(0, tt.getReservedQuantity() - item.getQuantity()));
+                    ticketTypeRepository.save(tt);
+                });
+            }
+            booking.setStatus(BookingStatus.CANCELLED);
+            booking.setCancelledAt(LocalDateTime.now());
+            booking.setCancelledReason(cancelMsg);
+            bookingRepository.save(booking);
+            if (wasConfirmed) {
+                notificationPublisher.publish(NotificationEvent.builder()
+                        .recipientEmail(booking.getContactEmail())
+                        .recipientName(booking.getContactName())
+                        .templateName(NotificationTemplateName.EVENT_CANCELLED)
+                        .channels(Set.of(NotificationChannel.EMAIL))
+                        .variables(Map.of(
+                                "userName", booking.getContactName(),
+                                "eventTitle", event.getTitle(),
+                                "bookingNumber", booking.getBookingNumber()))
+                        .build());
+            }
+        }
+        return event.getId();
     }
 
     private void saveTags(Long eventId, List<String> tags) {

@@ -126,6 +126,9 @@ public class Event extends AuditActiveEntity {
     @Column(name = "cancellation_reason", length = 1000)
     private String cancellationReason;
 
+    @Column(name = "rejection_reason", length = 1000)
+    private String rejectionReason;
+
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 

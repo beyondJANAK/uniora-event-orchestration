@@ -73,11 +73,14 @@ public class EventStaffService {
             throw new ResourceAlreadyExistsException("This person already has that role for this event");
         }
 
+        // GATE_KEEPER can always scan; for VOLUNTEER the flag is set explicitly by the organizer.
+        boolean canScan = role == EventRole.GATE_KEEPER || req.isCanScanTickets();
         EventStaff staff = EventStaff.builder()
                 .eventId(eventId)
                 .staffIdentityId(identity.getId())
                 .eventRole(role)
                 .assignmentNote(req.getAssignmentNote())
+                .canScanTickets(canScan)
                 .status(StaffStatus.INVITED)
                 .invitationToken(UUID.randomUUID().toString())
                 .invitationExpiresAt(LocalDateTime.of(event.getEndDate(), event.getEndTime()).plusHours(24))
@@ -196,6 +199,21 @@ public class EventStaffService {
         return staff.getId();
     }
 
+    @Transactional
+    public boolean toggleScanPermission(Long eventId, Long id, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");
+        assertIsOrganizer(event);
+        EventStaff staff = EntityLookupUtil.findByIdOrThrow(eventStaffRepository, id, "Staff");
+        assertBelongsToEvent(staff, eventId);
+        if (staff.getEventRole() == EventRole.GATE_KEEPER) {
+            throw new BadRequestException("Gate keepers always have scan permission — this cannot be changed");
+        }
+        staff.setCanScanTickets(!staff.isCanScanTickets());
+        eventStaffRepository.save(staff);
+        return staff.isCanScanTickets();
+    }
+
     public SearchStaffUserRes searchUser(Long eventId, SearchStaffUserReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");
@@ -280,6 +298,7 @@ public class EventStaffService {
                 .phone(identity != null ? identity.getPhone() : null)
                 .eventRole(staff.getEventRole().name())
                 .assignmentNote(staff.getAssignmentNote())
+                .canScanTickets(staff.isCanScanTickets())
                 .status(staff.getStatus().name())
                 .assignmentStartAt(staff.getAssignmentStartAt())
                 .assignmentEndAt(staff.getAssignmentEndAt())

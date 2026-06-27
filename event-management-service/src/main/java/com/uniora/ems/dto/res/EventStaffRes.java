@@ -30,4 +30,5 @@ public class EventStaffRes {
     private LocalDateTime removedAt;
     private String removalReason;
     private boolean isActive;
+    private boolean canScanTickets;
 }

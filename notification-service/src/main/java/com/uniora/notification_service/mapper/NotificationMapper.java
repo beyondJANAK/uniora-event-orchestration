@@ -89,9 +89,9 @@ public interface NotificationMapper {
         order by nl.created_date desc
     """)
     Page<NotificationLogRes> getAllNotificationLogs(
+            Page<NotificationLogRes> page,
             @Param("searchValue") String searchValue,
             @Param("type") String type,
-            @Param("status") String status,
-            Page<NotificationLogRes> page
+            @Param("status") String status
     );
 }

@@ -175,6 +175,7 @@ public class StaffOtpService {
                             .validFrom(event != null ? StaffAssignmentValidator.effectiveStart(a, event) : null)
                             .validTo(event != null ? StaffAssignmentValidator.effectiveEnd(a, event) : null)
                             .currentlyValid(event != null && StaffAssignmentValidator.isOperationallyValid(a, event, now))
+                            .canScanTickets(a.getEventRole() == com.uniora.ems.enums.EventRole.GATE_KEEPER || a.isCanScanTickets())
                             .build();
                 })
                 .toList();

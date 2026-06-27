@@ -91,4 +91,26 @@ public class Booking extends AuditActiveEntity {
 
     @Column(name = "refund_note", length = 500)
     private String refundNote;
+
+    // Refund account provided by customer when cancelling a paid booking.
+    @Column(name = "refund_account_type", length = 20)
+    private String refundAccountType;
+
+    @Column(name = "refund_bank_name")
+    private String refundBankName;
+
+    @Column(name = "refund_account_holder_name")
+    private String refundAccountHolderName;
+
+    @Column(name = "refund_account_number")
+    private String refundAccountNumber;
+
+    @Column(name = "refund_wallet_id")
+    private String refundWalletId;
+
+    @Column(name = "checked_in_at")
+    private LocalDateTime checkedInAt;
+
+    @Column(name = "checked_in_by_staff_id")
+    private Long checkedInByStaffId;
 }

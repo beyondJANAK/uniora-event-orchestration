@@ -87,6 +87,14 @@ public class EventStaffController extends BaseController {
                         Message.UPDATE, "Assignment role"));
     }
 
+    @PatchMapping(ApiConstants.Staff.TOGGLE_SCAN)
+    public ResponseEntity<GlobalApiRes<?>> toggleScanPermission(@PathVariable Long eventId, @PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(
+                successResponse(
+                        eventStaffService.toggleScanPermission(eventId, id, urn),
+                        Message.UPDATE, "Scan permission updated"));
+    }
+
     @PostMapping(ApiConstants.Staff.SEARCH_USER)
     public ResponseEntity<GlobalApiRes<?>> searchUser(@PathVariable Long eventId, @Valid @RequestBody GlobalApiReq<SearchStaffUserReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         return ResponseEntity.ok(
