@@ -1,5 +1,6 @@
 package com.uniora.ems.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.uniora.ems.client.AuthServiceClient;
 import com.uniora.ems.dto.req.EventSearchReq;
 import com.uniora.ems.dto.res.AuthUserRes;
@@ -66,18 +67,20 @@ public class PublicEventService {
     public PaginatedRes<PublicEventListRes> search(EventSearchReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         PaginatedRes<PublicEventListRes> result;
+        Page<PublicEventListRes> page = req.getPagination();
+        page.setOptimizeCountSql(false);
         if (req.getSearchValue() == null || req.getSearchValue().isBlank()) {
             result = PaginatedResHandler.getPaginatedData(eventMapper.search(
                     req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
                     req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
                     req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getOrganizerId(),
-                    req.getPagination()));
+                    page));
         } else {
             result = PaginatedResHandler.getPaginatedData(eventMapper.searchByKeyword(
                     req.getSearchValue(), req.getCategoryId(), req.getEventTypeId(), req.getCity(),
                     req.getStartDate(), req.getEndDate(), req.getIsFree(), req.getIsFeatured(),
                     req.getMinPrice(), req.getMaxPrice(), req.getSortBy(), req.getOrganizerId(),
-                    req.getPagination()));
+                    page));
         }
         enrichWithOrganizerNames(result.getContent());
         return result;
