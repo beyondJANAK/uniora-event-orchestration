@@ -22,4 +22,8 @@ public interface BookingRepository extends GenericRepo<Booking, Long> {
     Page<Booking> findByStatus(BookingStatus status, Pageable pageable);
 
     java.util.Optional<Booking> findByBookingNumber(String bookingNumber);
+
+    List<Booking> findByEventIdInAndStatusAndReminder24hSentFalse(List<Long> eventIds, BookingStatus status);
+
+    List<Booking> findByEventIdInAndStatusAndReminder1hSentFalse(List<Long> eventIds, BookingStatus status);
 }

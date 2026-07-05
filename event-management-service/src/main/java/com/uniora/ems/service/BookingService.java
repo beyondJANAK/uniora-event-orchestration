@@ -74,6 +74,8 @@ public class BookingService {
     private final AuthenticatedUser authenticatedUser;
     private final NotificationPublisher notificationPublisher;
     private final List<PaymentGatewayService> paymentGatewayServices;
+    private final WaitlistService waitlistService;
+    private final DiscountCodeService discountCodeService;
     private final String className = this.getClass().getName();
 
     @Value("${app.api-base-url:http://localhost:8080/event}")
@@ -145,12 +147,23 @@ public class BookingService {
                     .build());
         }
 
+        // Apply promo code discount if provided
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        String appliedPromoCode = null;
+        if (req.getPromoCode() != null && !req.getPromoCode().isBlank()) {
+            discountAmount = discountCodeService.applyCode(req.getPromoCode().trim(), event.getId(), totalAmount);
+            appliedPromoCode = req.getPromoCode().trim().toUpperCase();
+            totalAmount = totalAmount.subtract(discountAmount).max(BigDecimal.ZERO);
+        }
+
         boolean freeBooking = totalAmount.compareTo(BigDecimal.ZERO) == 0;
         Booking booking = Booking.builder()
                 .eventId(event.getId())
                 .customerId(authenticatedUser.getId())
                 .status(freeBooking ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT)
                 .totalAmount(totalAmount)
+                .discountCode(appliedPromoCode)
+                .discountAmount(discountAmount)
                 .currencyId(event.getCurrencyId())
                 .contactName(req.getContactName())
                 .contactEmail(req.getContactEmail())
@@ -431,6 +444,9 @@ public class BookingService {
                         "bookingNumber", booking.getBookingNumber(),
                         "eventTitle", event.getTitle()))
                 .build());
+
+        // A spot has opened for a previously CONFIRMED booking — notify the next person on the waitlist.
+        waitlistService.notifyNext(booking.getEventId());
     }
 
     // Called by TicketReservationScheduler - finds PENDING_PAYMENT bookings past their hold
@@ -525,5 +541,50 @@ public class BookingService {
                 .verifiedAt(payment.getVerifiedAt())
                 .failureReason(payment.getFailureReason())
                 .build();
+    }
+
+    @Transactional
+    public void transferBooking(Long bookingId, com.uniora.ems.dto.req.TransferBookingReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Booking booking = EntityLookupUtil.findByIdOrThrow(bookingRepository, bookingId, "Booking");
+        assertOwnsBooking(booking);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new com.uniora.shared_library.exception.BadRequestException("Only confirmed bookings can be transferred");
+        }
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
+        LocalDateTime eventStart = LocalDateTime.of(event.getStartDate(), event.getStartTime());
+        if (LocalDateTime.now().plusHours(24).isAfter(eventStart)) {
+            throw new com.uniora.shared_library.exception.BadRequestException("Bookings cannot be transferred within 24 hours of the event start time");
+        }
+        String previousEmail = booking.getContactEmail();
+        String previousName = booking.getContactName();
+        booking.setContactName(req.getNewName());
+        booking.setContactEmail(req.getNewEmail());
+        if (req.getNewPhone() != null) booking.setContactPhone(req.getNewPhone());
+        bookingRepository.save(booking);
+
+        notificationPublisher.publish(NotificationEvent.builder()
+                .recipientEmail(previousEmail)
+                .recipientName(previousName)
+                .templateName(NotificationTemplateName.TICKET_TRANSFERRED)
+                .channels(Set.of(NotificationChannel.EMAIL))
+                .variables(Map.of(
+                        "userName", previousName,
+                        "bookingNumber", booking.getBookingNumber(),
+                        "eventTitle", event.getTitle(),
+                        "newName", req.getNewName()))
+                .build());
+
+        notificationPublisher.publish(NotificationEvent.builder()
+                .recipientEmail(req.getNewEmail())
+                .recipientName(req.getNewName())
+                .templateName(NotificationTemplateName.TICKET_TRANSFERRED)
+                .channels(Set.of(NotificationChannel.EMAIL))
+                .variables(Map.of(
+                        "userName", req.getNewName(),
+                        "bookingNumber", booking.getBookingNumber(),
+                        "eventTitle", event.getTitle(),
+                        "newName", req.getNewName()))
+                .build());
     }
 }

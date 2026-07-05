@@ -75,4 +75,9 @@ public class EventController extends BaseController {
                         eventService.cancelEvent(id, req.getData(), urn),
                         Message.UPDATE, "Event cancelled"));
     }
+
+    @PostMapping(ApiConstants.Event.CLONE)
+    public ResponseEntity<GlobalApiRes<?>> cloneEvent(@PathVariable Long id, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(successResponse(eventService.cloneEvent(id, urn), Message.SAVE, "Event cloned successfully"));
+    }
 }

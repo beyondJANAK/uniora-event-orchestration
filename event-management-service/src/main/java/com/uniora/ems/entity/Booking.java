@@ -113,4 +113,16 @@ public class Booking extends AuditActiveEntity {
 
     @Column(name = "checked_in_by_staff_id")
     private Long checkedInByStaffId;
+
+    @Column(name = "reminder_24h_sent", nullable = false)
+    private boolean reminder24hSent = false;
+
+    @Column(name = "reminder_1h_sent", nullable = false)
+    private boolean reminder1hSent = false;
+
+    @Column(name = "discount_code")
+    private String discountCode;
+
+    @Column(name = "discount_amount", precision = 12, scale = 2)
+    private java.math.BigDecimal discountAmount;
 }

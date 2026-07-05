@@ -28,4 +28,6 @@ public class CreateBookingReq {
     private String contactEmail;
 
     private String contactPhone;
+
+    private String promoCode;
 }

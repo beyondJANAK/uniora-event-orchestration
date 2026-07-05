@@ -32,4 +32,9 @@ public class BookingListRes {
     private String refundNote;
     private boolean paymentConfirmed;
     private Long payoutId;
+    private String refundAccountType;
+    private String refundBankName;
+    private String refundAccountHolderName;
+    private String refundAccountNumber;
+    private String refundWalletId;
 }

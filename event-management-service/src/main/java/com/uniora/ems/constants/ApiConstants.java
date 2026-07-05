@@ -8,6 +8,7 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String EVENTS_URL = API_VERSION + "/events";
         public static final String BY_ID = Generic.FETCH_BY_ID;
         public static final String MY_EVENTS = "/my-events";
+        public static final String CLONE = "/my-events/{id}/clone";
         public static final String PUBLISH = Generic.FETCH_BY_ID + "/publish";
         public static final String CANCEL = Generic.FETCH_BY_ID + "/cancel";
         public static final String SEARCH = "/search";
@@ -113,6 +114,7 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String INITIATE_PAYMENT = Generic.FETCH_BY_ID + "/initiate-payment";
         public static final String RECEIPT = Generic.FETCH_BY_ID + "/receipt";
         public static final String CANCEL = Generic.FETCH_BY_ID + "/cancel";
+        public static final String TRANSFER = Generic.FETCH_BY_ID + "/transfer";
         public static final String PAYMENT_CALLBACK = "/payment/{gateway}/callback";
     }
 
@@ -160,5 +162,25 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String STATUS = Generic.FETCH_BY_ID + "/status";
         public static final String STAFF_TASKS_URL = API_VERSION + "/staff/me/tasks";
         public static final String STAFF_TASK_STATUS = API_VERSION + "/staff/tasks/{taskId}/status";
+    }
+
+    public static class EventClone {
+        public static final String CLONE_URL = API_VERSION + "/my-events/{id}/clone";
+    }
+
+    public static class BookingTransfer {
+        public static final String TRANSFER_URL = API_VERSION + "/bookings/{id}/transfer";
+    }
+
+    public static class DiscountCode {
+        public static final String DISCOUNT_CODES_URL = API_VERSION + "/discount-codes";
+        public static final String BY_ID = Generic.FETCH_BY_ID;
+        public static final String VALIDATE = "/validate";
+    }
+
+    public static class Waitlist {
+        public static final String WAITLIST_URL = API_VERSION + "/events/{eventId}/waitlist";
+        public static final String MY_WAITLIST_URL = API_VERSION + "/waitlist/my";
+        public static final String COUNT = "/count";
     }
 }

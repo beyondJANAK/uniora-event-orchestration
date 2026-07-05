@@ -4,6 +4,10 @@ import com.uniora.ems.client.AuthServiceClient;
 import com.uniora.ems.dto.req.CancelEventReq;
 import com.uniora.ems.dto.req.EventReq;
 import com.uniora.ems.dto.req.MyEventsFilterReq;
+import com.uniora.ems.entity.EventFaq;
+import com.uniora.ems.entity.EventSchedule;
+import com.uniora.ems.repo.EventFaqRepository;
+import com.uniora.ems.repo.EventScheduleRepository;
 import com.uniora.ems.dto.res.AuthUserRes;
 import com.uniora.ems.dto.res.EventListRes;
 import com.uniora.ems.dto.res.EventRes;
@@ -66,6 +70,8 @@ public class EventService {
     private final BookingItemRepository bookingItemRepository;
     private final TicketTypeService ticketTypeService;
     private final AuthServiceClient authServiceClient;
+    private final EventFaqRepository eventFaqRepository;
+    private final EventScheduleRepository eventScheduleRepository;
     private final NullAwareBeanUtils nullAwareBeanUtils;
     private final AuthenticatedUser authenticatedUser;
     private final NotificationPublisher notificationPublisher;
@@ -278,6 +284,66 @@ public class EventService {
                 throw new BadRequestException("Registration must open before the event starts");
             }
         }
+    }
+
+    @Transactional
+    public Long cloneEvent(Long id, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event original = EntityLookupUtil.findByIdOrThrow(eventRepository, id, "Event");
+        assertOwnership(original);
+
+        Event clone = new Event();
+        nullAwareBeanUtils.copyNonNullProperties(original, clone);
+        clone.setId(null);
+        clone.setTitle("Copy of " + original.getTitle());
+        clone.setSlug(generateSlug("Copy of " + original.getTitle()));
+        clone.setStatus(EventStatus.DRAFT);
+        clone.setTotalBooked(0);
+        clone.setTotalCheckedIn(0);
+        clone.setAlert50Sent(false);
+        clone.setAlert80Sent(false);
+        clone = eventRepository.save(clone);
+
+        // Clone tags
+        Long cloneId = clone.getId();
+        eventTagRepository.findByEventId(id).forEach(tag -> {
+            EventTag newTag = new EventTag();
+            nullAwareBeanUtils.copyNonNullProperties(tag, newTag);
+            newTag.setId(null);
+            newTag.setEventId(cloneId);
+            eventTagRepository.save(newTag);
+        });
+
+        // Clone ticket types
+        ticketTypeRepository.findByEventId(id).forEach(tt -> {
+            com.uniora.ems.entity.TicketType newTt = new com.uniora.ems.entity.TicketType();
+            nullAwareBeanUtils.copyNonNullProperties(tt, newTt);
+            newTt.setId(null);
+            newTt.setEventId(cloneId);
+            newTt.setSoldQuantity(0);
+            newTt.setReservedQuantity(0);
+            ticketTypeRepository.save(newTt);
+        });
+
+        // Clone FAQs
+        eventFaqRepository.findByEventIdOrderByDisplayOrderAsc(id).forEach(faq -> {
+            EventFaq newFaq = new EventFaq();
+            nullAwareBeanUtils.copyNonNullProperties(faq, newFaq);
+            newFaq.setId(null);
+            newFaq.setEventId(cloneId);
+            eventFaqRepository.save(newFaq);
+        });
+
+        // Clone schedule sessions
+        eventScheduleRepository.findByEventIdOrderBySessionDateAscStartTimeAscDisplayOrderAsc(id).forEach(session -> {
+            EventSchedule newSession = new EventSchedule();
+            nullAwareBeanUtils.copyNonNullProperties(session, newSession);
+            newSession.setId(null);
+            newSession.setEventId(cloneId);
+            eventScheduleRepository.save(newSession);
+        });
+
+        return cloneId;
     }
 
     private String generateSlug(String title) {

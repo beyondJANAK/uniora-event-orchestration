@@ -208,6 +208,11 @@ public class AdminBookingService {
                 .refundNote(booking.getRefundNote())
                 .paymentConfirmed(paymentConfirmed)
                 .payoutId(booking.getPayoutId())
+                .refundAccountType(booking.getRefundAccountType())
+                .refundBankName(booking.getRefundBankName())
+                .refundAccountHolderName(booking.getRefundAccountHolderName())
+                .refundAccountNumber(booking.getRefundAccountNumber())
+                .refundWalletId(booking.getRefundWalletId())
                 .build();
     }
 }

@@ -134,4 +134,10 @@ public class Event extends AuditActiveEntity {
 
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
+
+    @Column(name = "alert_50_sent", nullable = false)
+    private boolean alert50Sent = false;
+
+    @Column(name = "alert_80_sent", nullable = false)
+    private boolean alert80Sent = false;
 }

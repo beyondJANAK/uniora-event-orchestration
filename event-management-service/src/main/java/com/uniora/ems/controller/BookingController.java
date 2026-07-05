@@ -4,6 +4,7 @@ import com.uniora.ems.constants.ApiConstants;
 import com.uniora.ems.dto.req.CancelBookingReq;
 import com.uniora.ems.dto.req.CreateBookingReq;
 import com.uniora.ems.dto.req.InitiatePaymentReq;
+import com.uniora.ems.dto.req.TransferBookingReq;
 import com.uniora.ems.service.BookingService;
 import com.uniora.shared_library.base.controller.BaseController;
 import com.uniora.shared_library.constants.GlobalAppConstants;
@@ -56,5 +57,11 @@ public class BookingController extends BaseController {
     public ResponseEntity<GlobalApiRes<?>> cancel(@PathVariable Long id, @RequestBody(required = false) GlobalApiReq<CancelBookingReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         bookingService.cancelBooking(id, req != null ? req.getData() : null, urn);
         return ResponseEntity.ok(successResponse(null, Message.SUCCESS, "Booking cancelled"));
+    }
+
+    @PostMapping(ApiConstants.Booking.TRANSFER)
+    public ResponseEntity<GlobalApiRes<?>> transfer(@PathVariable Long id, @Valid @RequestBody GlobalApiReq<TransferBookingReq> req, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        bookingService.transferBooking(id, req.getData(), urn);
+        return ResponseEntity.ok(successResponse(null, Message.SUCCESS, "Booking transferred successfully"));
     }
 }
