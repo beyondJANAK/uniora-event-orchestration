@@ -25,6 +25,11 @@ spring:
                   maxBackoff: 500ms
                   factor: 2
                   basedOnPreviousValue: false
+
+            - name: DedupeResponseHeader
+              args:
+                name: Access-Control-Allow-Credentials Access-Control-Allow-Origin
+                strategy: RETAIN_FIRST
           routes:
             - id: auth
               uri: lb://auth-service
@@ -77,11 +82,11 @@ spring:
             connect-timeout: 5000
             response-timeout: 10s
           globalcors:
+            add-to-simple-url-handler-mapping: true
             cors-configurations:
               '[/**]':
-                allowedOrigins:
-                  - "http://localhost:3000"
-                  - "http://192.168.10.178:3000"
+                allowed-origin-patterns:
+                  - "*"
                 allowedMethods:
                   - GET
                   - POST

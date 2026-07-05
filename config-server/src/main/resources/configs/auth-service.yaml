@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/uniora_db
-    username: uniora_admin
-    password: uniora@123
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}"
+    username: "${POSTGRES_USERNAME:uniora_admin}"
+    password: "${POSTGRES_PASSWORD:uniora@123}"
     hikari:
       pool-name: Hikari-uniora-auth
       maximum-pool-size: 50
@@ -26,13 +26,13 @@ spring:
       file-size-threshold: 3MB
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: uniora-rabbit
-    password: uniora@123
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    username: "${RABBITMQ_USERNAME:uniora-rabbit}"
+    password: "${RABBITMQ_PASSWORD:uniora@123}"
 
 
 app:
@@ -41,7 +41,7 @@ app:
     password: admin@123
     email: admin@uniora.com
     full-name: System Administrator
-  frontend-url: http://localhost:3000
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
   login-attempt:
     max-failures: 5
     lock-duration-minutes: 15

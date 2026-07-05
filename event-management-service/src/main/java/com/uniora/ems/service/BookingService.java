@@ -76,7 +76,7 @@ public class BookingService {
     private final List<PaymentGatewayService> paymentGatewayServices;
     private final String className = this.getClass().getName();
 
-    @Value("${app.api-base-url:http://localhost:8080/event}")
+    @Value("${app.api-base-url:http://192.168.10.178:8080/event}")
     private String apiBaseUrl;
 
     @Value("${app.frontend-url}")

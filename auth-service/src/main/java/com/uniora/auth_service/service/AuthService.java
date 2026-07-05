@@ -71,7 +71,7 @@ public class AuthService {
     private final NotificationPublisher notificationPublisher;
     private final String className = this.getClass().getName();
 
-    @Value("${app.frontend-url:http://localhost:3000}")
+    @Value("${app.frontend-url:http://192.168.10.178:3000}")
     private String frontendUrl;
 
     public AuthRes authenticate(AuthReq authReq, String urn) {
