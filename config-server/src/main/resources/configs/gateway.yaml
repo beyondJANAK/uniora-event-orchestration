@@ -86,7 +86,7 @@ spring:
             cors-configurations:
               '[/**]':
                 allowed-origin-patterns:
-                  - "*"
+                  - "${CORS_ALLOWED_ORIGINS:*}"
                 allowedMethods:
                   - GET
                   - POST

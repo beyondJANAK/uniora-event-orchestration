@@ -18,7 +18,7 @@ public class InternalUserService {
     private final UserRepository userRepository;
     private final LoginAttemptService loginAttemptService;
 
-    @Value("${app.frontend-url:http://192.168.10.178:3000}")
+    @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
 
     public UserInternalRes getUserById(Long id) {

@@ -33,6 +33,10 @@ security:
   jwt:
     enabled: true
 
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+
 management:
   endpoints:
     web:
