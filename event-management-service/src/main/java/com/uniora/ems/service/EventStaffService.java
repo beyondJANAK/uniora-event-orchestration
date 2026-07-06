@@ -41,8 +41,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class EventStaffService {
 

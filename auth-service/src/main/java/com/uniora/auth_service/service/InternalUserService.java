@@ -9,9 +9,11 @@ import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.utils.EntityLookupUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class InternalUserService {
 

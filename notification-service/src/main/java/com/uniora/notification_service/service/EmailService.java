@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +17,7 @@ import java.time.Year;
 
 @Slf4j
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class EmailService {
 

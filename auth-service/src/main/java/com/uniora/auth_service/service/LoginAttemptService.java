@@ -2,6 +2,7 @@ package com.uniora.auth_service.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -9,6 +10,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class LoginAttemptService {
 

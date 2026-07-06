@@ -7,6 +7,7 @@ import com.uniora.shared_library.utils.web_client.MonoWebClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -19,6 +20,7 @@ import java.util.Map;
 // are in paisa (rupees * 100).
 @Slf4j
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class KhaltiPaymentService implements PaymentGatewayService {
 

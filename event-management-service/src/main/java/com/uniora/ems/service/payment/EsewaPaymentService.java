@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 // eSewa ePay v2 sandbox integration. The customer's browser must literally POST the form
 // eSewa gives back (it rejects fetch/XHR submissions), so initiate() only builds the field
@@ -25,6 +26,7 @@ import java.util.Map;
 // treating a payment as successful.
 @Slf4j
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 public class EsewaPaymentService implements PaymentGatewayService {
 

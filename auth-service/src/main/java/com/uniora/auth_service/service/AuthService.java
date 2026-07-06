@@ -53,8 +53,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.uniora.shared_library.config.security.jwt.JwtService;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 @Service
+@RefreshScope
 @RequiredArgsConstructor
 @Slf4j
 public class AuthService {

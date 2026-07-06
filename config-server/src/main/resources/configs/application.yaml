@@ -41,7 +41,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,refresh
+        include: health,info,refresh,metrics,loggers,threaddump,env
   endpoint:
     health:
       show-details: always

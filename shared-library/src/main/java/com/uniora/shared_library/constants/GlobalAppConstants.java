@@ -37,7 +37,7 @@ public class GlobalAppConstants {
             // OTP-issued session token, validated by event-management-service's own
             // StaffAuthInterceptor - not the shared user JWT gate.
             "/api/v1/staff/**",
-            "/actuator/health",
+            "/actuator/**",
             "/public/**",
             "/error"
     };

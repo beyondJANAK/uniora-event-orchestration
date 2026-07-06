@@ -1,112 +1,18 @@
 services:
-  # ─── PostgreSQL ───────────────────────────────────────────────────────────
-  postgres:
-    image: postgres:16-alpine
-    container_name: uniora-postgres
-    environment:
-      POSTGRES_USER: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      POSTGRES_DB: uniora_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - uniora-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U uniora_admin -d uniora_db"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ─── Redis ────────────────────────────────────────────────────────────────
-  redis:
-    image: redis:7-alpine
-    container_name: uniora-redis
-    ports:
-      - "6379:6379"
-    networks:
-      - uniora-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ─── MinIO Object Storage ─────────────────────────────────────────────────
-  minio:
-    image: minio/minio:latest
-    container_name: uniora-minio
-    environment:
-      MINIO_ROOT_USER: minio_admin
-      MINIO_ROOT_PASSWORD: minio@123
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"   # MinIO API
-      - "9001:9001"   # MinIO Console UI
-    volumes:
-      - minio_data:/data
-    networks:
-      - uniora-network
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ─── RabbitMQ ─────────────────────────────────────────────────────────────
-  rabbitmq:
-    image: rabbitmq:3-management-alpine
-    container_name: uniora-rabbit
-    environment:
-      RABBITMQ_DEFAULT_USER: uniora-rabbit
-      RABBITMQ_DEFAULT_PASS: uniora@123
-    ports:
-      - "5672:5672"    # AMQP
-      - "15672:15672"  # Management UI
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    networks:
-      - uniora-network
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ─── Eureka Service Registry ──────────────────────────────────────────────
-  eureka-server:
-    build:
-      context: ./eureka-server
-      dockerfile: Dockerfile
-    container_name: uniora-eureka
-    ports:
-      - "8761:8761"
-    networks:
-      - uniora-network
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 40s
-
   # ─── Spring Cloud Config Server ───────────────────────────────────────────
   config-server:
     build:
       context: ./config-server
       dockerfile: Dockerfile
     container_name: uniora-config
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    environment:
+      SPRING_CONFIG_IMPORT: ""
+      SPRING_CLOUD_CONFIG_URI: ""
     ports:
       - "8888:8888"
-    environment:
-      EUREKA_HOST: eureka-server
-      EUREKA_PORT: 8761
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-    depends_on:
-      eureka-server:
-        condition: service_healthy
     networks:
       - uniora-network
     healthcheck:
@@ -123,38 +29,11 @@ services:
       dockerfile: auth-service/Dockerfile
     container_name: uniora-auth-service
     restart: unless-stopped
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
-      POSTGRES_DB: uniora_db
-      POSTGRES_USERNAME: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: '5672'
-      RABBITMQ_USERNAME: uniora-rabbit
-      RABBITMQ_PASSWORD: uniora@123
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:8090
-      OBJECT_STORAGE_SERVICE_URL: http://object-storage-service:8092
-      MINIO_URL: http://minio:9000
-      FRONTEND_URL: http://${DEVICE_IP}:3000
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8090:8090"
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
     networks:
@@ -167,36 +46,11 @@ services:
       dockerfile: event-management-service/Dockerfile
     container_name: uniora-event-management-service
     restart: unless-stopped
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
-      POSTGRES_DB: uniora_db
-      POSTGRES_USERNAME: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: '5672'
-      RABBITMQ_USERNAME: uniora-rabbit
-      RABBITMQ_PASSWORD: uniora@123
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:8090
-      OBJECT_STORAGE_SERVICE_URL: http://object-storage-service:8092
-      MINIO_URL: http://minio:9000
-      FRONTEND_URL: http://${DEVICE_IP}:3000
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8094:8094"
     depends_on:
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
     networks:
@@ -209,36 +63,11 @@ services:
       dockerfile: notification-service/Dockerfile
     container_name: uniora-notification-service
     restart: unless-stopped
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
-      POSTGRES_DB: uniora_db
-      POSTGRES_USERNAME: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: '5672'
-      RABBITMQ_USERNAME: uniora-rabbit
-      RABBITMQ_PASSWORD: uniora@123
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:8090
-      OBJECT_STORAGE_SERVICE_URL: http://object-storage-service:8092
-      MINIO_URL: http://minio:9000
-      FRONTEND_URL: http://${DEVICE_IP}:3000
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8095:8095"
     depends_on:
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
     networks:
@@ -251,36 +80,11 @@ services:
       dockerfile: object-storage-service/Dockerfile
     container_name: uniora-object-storage-service
     restart: unless-stopped
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
-      POSTGRES_DB: uniora_db
-      POSTGRES_USERNAME: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: '5672'
-      RABBITMQ_USERNAME: uniora-rabbit
-      RABBITMQ_PASSWORD: uniora@123
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:8090
-      OBJECT_STORAGE_SERVICE_URL: http://object-storage-service:8092
-      MINIO_URL: http://minio:9000
-      FRONTEND_URL: http://${DEVICE_IP}:3000
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8092:8092"
     depends_on:
-      postgres:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
     networks:
@@ -293,34 +97,11 @@ services:
       dockerfile: reporting-service/Dockerfile
     container_name: uniora-reporting-service
     restart: unless-stopped
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
-      POSTGRES_DB: uniora_db
-      POSTGRES_USERNAME: uniora_admin
-      POSTGRES_PASSWORD: uniora@123
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: '5672'
-      RABBITMQ_USERNAME: uniora-rabbit
-      RABBITMQ_PASSWORD: uniora@123
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      AUTH_SERVICE_URL: http://auth-service:8090
-      OBJECT_STORAGE_SERVICE_URL: http://object-storage-service:8092
-      MINIO_URL: http://minio:9000
-      FRONTEND_URL: http://${DEVICE_IP}:3000
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8096:8096"
     depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
     networks:
@@ -333,23 +114,11 @@ services:
       dockerfile: gateway/Dockerfile
     container_name: uniora-gateway
     restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
     ports:
       - "8080:8080"
-    environment:
-      CONFIG_SERVER_URL: http://config-server:8888
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
-      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      API_BASE_URL: http://${DEVICE_IP}:8080/event
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
     depends_on:
-      redis:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
       config-server:
         condition: service_healthy
       auth-service:
@@ -365,11 +134,7 @@ services:
     networks:
       - uniora-network
 
-volumes:
-  postgres_data:
-  minio_data:
-  rabbitmq_data:
-
 networks:
   uniora-network:
-    driver: bridge
+    external: true
+    name: uniora-network

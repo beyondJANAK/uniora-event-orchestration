@@ -44,8 +44,11 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
-@Service @RequiredArgsConstructor
+@Service
+@RefreshScope
+@RequiredArgsConstructor
 public class AdminUserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;

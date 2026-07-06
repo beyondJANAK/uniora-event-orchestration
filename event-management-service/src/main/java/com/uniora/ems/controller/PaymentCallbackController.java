@@ -5,6 +5,7 @@ import com.uniora.ems.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ import java.util.UUID;
 // token, no URN/deviceId headers (whitelisted in GlobalAppConstants accordingly). This controller
 // never returns JSON; it always finishes by 302-redirecting the browser to a frontend result page.
 @Slf4j
+@RefreshScope
 @RequiredArgsConstructor
 @RestController
 @RequestMapping(ApiConstants.Booking.BOOKINGS_URL)
