@@ -25,7 +25,7 @@ public interface NotificationMapper {
                nt.created_date as createdDate,
                nt.modified_date as modifiedDate
         from notification_template nt
-        where nt.is_active = true
+        where nt.name is not null
           and (#{searchValue} = '' or nt.name ilike concat('%', #{searchValue}, '%')
                or nt.description ilike concat('%', #{searchValue}, '%'))
         order by nt.created_date desc

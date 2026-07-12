@@ -2,8 +2,10 @@ server:
   port: 8096
 
 spring:
+  application:
+    name: reporting-service
   datasource:
-    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}"
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}?ApplicationName=${spring.application.name}"
     username: "${POSTGRES_USERNAME:uniora_admin}"
     password: "${POSTGRES_PASSWORD:uniora@123}"
     hikari:

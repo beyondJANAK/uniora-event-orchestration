@@ -1,7 +1,5 @@
 package com.uniora.shared_library.config.security.interceptor;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.gson.Gson;
 import com.uniora.shared_library.config.auditing.AuthenticatedUser;
 import com.uniora.shared_library.dto.AuthenticatedDetail;
 import com.uniora.shared_library.exception.BadRequestException;
@@ -21,21 +19,17 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class AuthInterceptor implements HandlerInterceptor {
 
     private final AuthenticatedUser authenticatedUser;
-    private final Gson gson;
-    private final ObjectMapper objectMapper;
 
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,
                              @NonNull HttpServletResponse response,
-                             @NonNull Object handler) throws Exception {
+                             @NonNull Object handler) {
         String urn = request.getHeader("URN");
         if (urn == null || urn.isEmpty()) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing required header: urn");
             throw new BadRequestException("Missing URN header.");
         }
         String deviceId = request.getHeader("deviceId");
-        if (deviceId == null || !(deviceId.startsWith("MBL_") || !deviceId.startsWith("WEB_") || !deviceId.equals("UNKNOWN_"))) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid deviceId: must start with MBL_ or WEB_");
+        if (deviceId == null || !(deviceId.startsWith("MBL_") || deviceId.startsWith("WEB_") || deviceId.startsWith("UNKNOWN_"))) {
             throw new BadRequestException("Invalid deviceId: must start with MBL_ or WEB_");
         }
 
@@ -43,9 +37,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         authenticatedUser.setClientType(deviceId.split("_")[0]);
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.isAuthenticated()) {
-            AuthenticatedDetail detail = objectMapper.readValue(
-                    gson.toJson(authentication.getPrincipal()), AuthenticatedDetail.class);
+        if (authentication != null && authentication.isAuthenticated() && authentication.getPrincipal() instanceof AuthenticatedDetail detail) {
             authenticatedUser.setId(detail.getId());
             authenticatedUser.setUsername(detail.getUsername());
             authenticatedUser.setEmail(detail.getEmail());

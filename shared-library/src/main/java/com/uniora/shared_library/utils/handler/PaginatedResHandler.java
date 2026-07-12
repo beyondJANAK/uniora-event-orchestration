@@ -6,6 +6,8 @@ import com.uniora.shared_library.dto.res.PaginatedRes;
 import org.springframework.data.domain.Page;
 
 public class PaginatedResHandler {
+    private static final Gson GSON = new Gson();
+
     public static <T> PaginatedRes<T> getPaginatedDataV1(Page<T> page) {
         return PaginatedRes.<T>builder()
                 .content(page.getContent())
@@ -29,7 +31,7 @@ public class PaginatedResHandler {
     public static <T> PaginatedRes<T> getPaginatedData(Page<String> page, Class<T> clazz) {
         return PaginatedRes.<T>builder()
                 .content(page.getContent().stream()
-                        .map(record -> new Gson().fromJson(record, clazz))
+                        .map(record -> GSON.fromJson(record, clazz))
                         .toList())
                 .page(page.getNumber() + 1)
                 .size(page.getNumberOfElements())
@@ -41,7 +43,7 @@ public class PaginatedResHandler {
     public static <T> PaginatedRes<T> getPaginatedData(IPage<String> page, Class<T> clazz) {
         return PaginatedRes.<T>builder()
                 .content(page.getRecords().stream()
-                        .map(record -> new Gson().fromJson(record, clazz))
+                        .map(record -> GSON.fromJson(record, clazz))
                         .toList())
                 .page((int) page.getCurrent())
                 .size((int) page.getSize())

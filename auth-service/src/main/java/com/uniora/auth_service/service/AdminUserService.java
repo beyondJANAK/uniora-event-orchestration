@@ -84,7 +84,7 @@ public class AdminUserService {
     @Transactional
     public Long changeUserRole(ChangeRoleReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getUserId(), "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getUserId(), "User");
         Role newRole = roleRepository.findByRoleCode(req.getRoleCode())
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + req.getRoleCode()));
 
@@ -100,21 +100,21 @@ public class AdminUserService {
 
     public Long toggleUserStatus(Long userId, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User");
         user.setStatus(user.getStatus() == UserStatus.ACTIVE.getCode() ? UserStatus.INACTIVE.getCode() : UserStatus.ACTIVE.getCode());;
         return userRepository.save(user).getId();
     }
 
     public Long deleteUser(Long userId, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User");
         user.setStatus(UserStatus.DELETED.getCode());
         return userRepository.save(user).getId();
     }
 
     public Long resetPassword(ResetPasswordReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getUserId(), "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getUserId(), "User");
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         return userRepository.save(user).getId();
     }
@@ -126,7 +126,7 @@ public class AdminUserService {
 
     public OrganizerVerificationRes getOrganizerVerification(Long userId, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, userId, "User");
         if (user.getUserType() != UserType.EVENT_ORGANIZER) {
             throw new BadRequestException("User is not an organizer");
         }
@@ -194,7 +194,7 @@ public class AdminUserService {
 
     public Long toggleOrganizerApproval(ToggleOrganizerApprovalReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getId(), "User not found");
+        User user = EntityLookupUtil.findByIdOrThrow(userRepository, req.getId(), "User");
         user.setVerificationStatus(req.getIsApproved() ? VerificationStatus.VERIFIED : VerificationStatus.REJECTED);
         user.setVerificationNote(req.getNote());
         user.setVerifiedDate(LocalDateTime.now());

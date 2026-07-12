@@ -34,8 +34,6 @@ public enum Message {
 
     FAIL("response.failed"),
     OUT_OF_STOCK("out.of.stock"),
-    MULTIPLE_RENT("multiple.rent.not.allowed"),
-    BUSINESS_WON_LOSS_BOTH_TRUE("business.won.loss.both.true"),
     METHOD_INVALID("method.invalid"),
     NOT_FOUND_EXCEPTION("exception.not.found"),
     EXCEPTION("exception.thrown"),

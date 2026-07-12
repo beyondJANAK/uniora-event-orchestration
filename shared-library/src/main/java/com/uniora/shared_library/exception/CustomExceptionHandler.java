@@ -34,9 +34,9 @@ import java.util.stream.Collectors;
 public class CustomExceptionHandler extends BaseController {
     private final CustomMessageSource messageSource;
 
-    public CustomExceptionHandler(CustomMessageSource messageSource, CustomMessageSource messageSource1) {
+    public CustomExceptionHandler(CustomMessageSource messageSource) {
         super(messageSource);
-        this.messageSource = messageSource1;
+        this.messageSource = messageSource;
     }
 
     @ExceptionHandler(AppException.class)
@@ -87,7 +87,7 @@ public class CustomExceptionHandler extends BaseController {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<GlobalApiRes<?>> handleGlobalException(Exception e) {
-        HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
+        HttpStatus httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
         log.error(e.getMessage(), e);
         return ResponseEntity.status(httpStatus)
                 .body(errorResponse(messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode()), httpStatus));
@@ -107,7 +107,11 @@ public class CustomExceptionHandler extends BaseController {
         String message;
         String constraintName;
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
-        log.error(cause.getMessage(), ex);
+        log.error(ex.getMessage(), ex);
+        if (cause == null) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(errorResponse(messageSource.get(Message.INTERNAL_SERVER_ERROR.getCode()), HttpStatus.INTERNAL_SERVER_ERROR));
+        }
         switch (cause) {
             case ConstraintViolationException cve -> {
                 constraintName = cve.getConstraintName();

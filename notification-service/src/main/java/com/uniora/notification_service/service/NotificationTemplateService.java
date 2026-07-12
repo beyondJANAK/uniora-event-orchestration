@@ -61,7 +61,7 @@ public class NotificationTemplateService {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         return PaginatedResHandler.getPaginatedData(
                 notificationMapper.getAllTemplates(
-                        req.getSearchValue() == null ? "" : req.getSearchValue(),
+                        req.getSearchValue(),
                         req.getPagination()
                 )
         );
@@ -97,7 +97,7 @@ public class NotificationTemplateService {
     @Transactional
     public Long toggleTemplate(Long id, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        NotificationTemplate template = EntityLookupUtil.findByIdOrNew(templateRepository, id, NotificationTemplate::new);
+        NotificationTemplate template = EntityLookupUtil.findInactiveByIdOrThrow(templateRepository, id, "Notification Template");
         template.setActive(!template.isActive());
         return templateRepository.save(template).getId();
     }

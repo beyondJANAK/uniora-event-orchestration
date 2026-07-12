@@ -29,8 +29,8 @@ public interface UserMapper {
                u.is_email_verified as emailVerified,
                u.created_date as createdDate
         from users u
-        join user_role ur on u.id = ur.user_id
-        join role r on r.id = ur.id
+        join user_role ur on u.id = ur.user_id and ur.is_active = true
+        join role r on r.id = ur.role_id
         where #{searchValue} = '' or u.username like concat('%', #{searchValue}, '%')
                    or u.full_name like concat('%', #{searchValue}, '%')
                    or u.email like concat('%', #{searchValue}, '%')
@@ -55,8 +55,8 @@ public interface UserMapper {
                u.is_email_verified as emailVerified,
                u.created_date as createdDate
         from users u
-        join user_role ur on u.id = ur.user_id
-        join role r on r.id = ur.id
+        join user_role ur on u.id = ur.user_id and ur.is_active = true
+        join role r on r.id = ur.role_id
         where u.id = #{id}
     """)
     Optional<UserRes> findById(Long id);

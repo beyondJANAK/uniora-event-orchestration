@@ -26,7 +26,7 @@ public class AppUtil {
         if(authToken != null) {
             headers.add("Authorization", "Bearer " +authToken);
             headers.add("URN", urn);
-            headers.add("deviceId",urn);
+            headers.add("deviceId", "WEB_INTERNAL_SERVICE");
         }
         return headers;
     }

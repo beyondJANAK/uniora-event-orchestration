@@ -33,4 +33,9 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String ORGANIZER_BY_ID = ORGANIZERS + Generic.FETCH_BY_ID;
         public static final String TOGGLE_ORGANIZERS_APPROVAL = ORGANIZERS + "/approval";
     }
+
+    public static class Audit {
+        public static final String AUDIT_PATH = "/audit-logs";
+        public static final String LOG_HISTORY = "/history";
+    }
 }
