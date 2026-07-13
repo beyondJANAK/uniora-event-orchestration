@@ -1,0 +1,148 @@
+server:
+  port: 8080
+  netty:
+    connection-timeout: 5000
+    idle-timeout: 15000
+
+spring:
+  main:
+    allow-bean-definition-overriding: true
+    web-application-type: reactive
+  cloud:
+    gateway:
+      server:
+        webflux:
+          forwarded:
+            enabled: true
+          default-filters:
+            - name: Retry
+              args:
+                retries: 3
+                statuses: SERVICE_UNAVAILABLE,BAD_GATEWAY,GATEWAY_TIMEOUT
+                methods: GET
+                backoff:
+                  firstBackoff: 100ms
+                  maxBackoff: 500ms
+                  factor: 2
+                  basedOnPreviousValue: false
+
+            - name: DedupeResponseHeader
+              args:
+                name: Access-Control-Allow-Credentials Access-Control-Allow-Origin
+                strategy: RETAIN_FIRST
+          routes:
+            - id: auth
+              uri: lb://auth-service
+              predicates:
+                - Path=/auth/**
+              filters:
+                - StripPrefix=1
+
+            - id: document
+              uri: lb://object-storage-service
+              predicates:
+                - Path=/document/**
+              filters:
+                - StripPrefix=1
+
+            - id: event
+              uri: lb://event-management-service
+              predicates:
+                - Path=/event/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: eventServiceCB
+                    fallbackUri: forward:/fallback/event-service
+
+            - id: notification
+              uri: lb://notification-service
+              predicates:
+                - Path=/notification/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: notificationServiceCB
+                    fallbackUri: forward:/fallback/notification-service
+
+            - id: reporting
+              uri: lb://reporting-service
+              predicates:
+                - Path=/report/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: reportingServiceCB
+                    fallbackUri: forward:/fallback/reporting-service
+
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 10s
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns:
+                  - "${CORS_ALLOWED_ORIGINS:*}"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+                maxAge: 3600
+
+# Gateway does NOT run the JWT filter chain (it delegates auth to services)
+security:
+  jwt:
+    enabled: false
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowSize: 20
+        slidingWindowType: COUNT_BASED
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        slowCallRateThreshold: 80
+        slowCallDurationThreshold: 5s
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        recordExceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - org.springframework.cloud.gateway.support.ServiceUnavailableException
+    instances:
+      bookingServiceCB:
+        baseConfig: default
+      eventServiceCB:
+        baseConfig: default
+      notificationServiceCB:
+        baseConfig: default
+        failureRateThreshold: 70
+        waitDurationInOpenState: 60s
+      reportingServiceCB:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 10s
+        cancelRunningFuture: true
+
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: INFO
+    io.github.resilience4j: INFO

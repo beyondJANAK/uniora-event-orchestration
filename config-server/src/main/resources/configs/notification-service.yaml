@@ -1,0 +1,62 @@
+server:
+  port: 8095
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}?ApplicationName=${spring.application.name}"
+    username: "${POSTGRES_USERNAME:uniora_admin}"
+    password: "${POSTGRES_PASSWORD:uniora@123}"
+    hikari:
+      pool-name: Hikari-uniora-notification
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+  rabbitmq:
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    username: "${RABBITMQ_USERNAME:uniora-rabbit}"
+    password: "${RABBITMQ_PASSWORD:uniora@123}"
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
+          multiplier: 2.0
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: no.reply.uniora@gmail.com
+    password: mhad wbph zunp hftn
+    from: no.reply.uniora@gmail.com
+    from-name: Uniora
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+
+services:
+  auth-service:
+    url: "${AUTH_SERVICE_URL:http://localhost:8090}"
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true

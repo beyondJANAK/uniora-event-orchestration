@@ -1,0 +1,47 @@
+# ════════════════════════════════════════════════════════════════════════════
+#  Shared configuration — loaded by ALL services from Config Server
+#  Override any value in the service-specific file (e.g. auth-service.yaml)
+# ════════════════════════════════════════════════════════════════════════════
+
+jwt:
+  access-expiry: 3600000
+  refresh-expiry: 86400000
+  secret-key: 5DNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c58=
+  refresh-key: 7HNkvPM94CjrxBIIaL9I27TEWJzPvMduqZvvW8v0c99=
+  issuer: uniora
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: "${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka}"
+    fetch-registry: true
+    register-with-eureka: true
+    registry-fetch-interval-seconds: 10
+  instance:
+    preferIpAddress: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+spring:
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+
+# Default: JWT security enabled. Override with false in gateway.yaml.
+security:
+  jwt:
+    enabled: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh,metrics,loggers,threaddump,env
+  endpoint:
+    health:
+      show-details: always

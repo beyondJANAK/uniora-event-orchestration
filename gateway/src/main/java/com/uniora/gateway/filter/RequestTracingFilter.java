@@ -4,8 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -27,8 +27,10 @@ public class RequestTracingFilter implements GlobalFilter, Ordered {
             traceId = UUID.randomUUID().toString().replace("-", "");
         }
 
+        final String tid = traceId;
+
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                .header(TRACE_ID_HEADER, traceId)
+                .header(TRACE_ID_HEADER, tid)
                 .build();
 
         ServerWebExchange mutatedExchange = exchange.mutate()
@@ -37,7 +39,12 @@ public class RequestTracingFilter implements GlobalFilter, Ordered {
 
         mutatedExchange.getAttributes().put(START_TIME_ATTR, System.currentTimeMillis());
 
-        final String tid = traceId;
+        mutatedExchange.getResponse().beforeCommit(() -> {
+            HttpHeaders headers = mutatedExchange.getResponse().getHeaders();
+            headers.set(TRACE_ID_HEADER, tid);
+            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            return Mono.empty();
+        });
 
         log.info("[{}] >>> {} {} from={}",
                 tid,
@@ -45,20 +52,18 @@ public class RequestTracingFilter implements GlobalFilter, Ordered {
                 mutatedRequest.getURI().getPath(),
                 mutatedRequest.getRemoteAddress());
 
-        return chain.filter(mutatedExchange).then(Mono.fromRunnable(() -> {
-            Long startTime = mutatedExchange.getAttribute(START_TIME_ATTR);
-            long duration = startTime != null ? System.currentTimeMillis() - startTime : -1;
+        return chain.filter(mutatedExchange)
+                .doFinally(signalType -> {
+                    Long startTime = mutatedExchange.getAttribute(START_TIME_ATTR);
+                    long duration = startTime != null ? System.currentTimeMillis() - startTime : -1;
 
-            ServerHttpResponse response = mutatedExchange.getResponse();
-            response.getHeaders().set(TRACE_ID_HEADER, tid);
-
-            log.info("[{}] <<< {} {} status={} duration={}ms",
-                    tid,
-                    mutatedRequest.getMethod(),
-                    mutatedRequest.getURI().getPath(),
-                    response.getStatusCode(),
-                    duration);
-        }));
+                    log.info("[{}] <<< {} {} status={} duration={}ms",
+                            tid,
+                            mutatedRequest.getMethod(),
+                            mutatedRequest.getURI().getPath(),
+                            mutatedExchange.getResponse().getStatusCode(),
+                            duration);
+                });
     }
 
     @Override

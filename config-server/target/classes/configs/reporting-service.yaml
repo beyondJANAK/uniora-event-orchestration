@@ -1,0 +1,31 @@
+server:
+  port: 8096
+
+spring:
+  application:
+    name: reporting-service
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}?ApplicationName=${spring.application.name}"
+    username: "${POSTGRES_USERNAME:uniora_admin}"
+    password: "${POSTGRES_PASSWORD:uniora@123}"
+    hikari:
+      pool-name: Hikari-uniora-report
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+  rabbitmq:
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    username: "${RABBITMQ_USERNAME:uniora-rabbit}"
+    password: "${RABBITMQ_PASSWORD:uniora@123}"

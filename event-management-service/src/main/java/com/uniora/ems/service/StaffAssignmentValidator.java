@@ -1,0 +1,42 @@
+package com.uniora.ems.service;
+
+import com.uniora.ems.entity.Event;
+import com.uniora.ems.entity.EventStaff;
+import com.uniora.ems.enums.EventStatus;
+import com.uniora.ems.enums.StaffStatus;
+
+import java.time.LocalDateTime;
+
+/**
+ * Pure functions for the operational validity window of an event staff assignment.
+ * All roles can log in from event creation date to event end. Scan permission is role- and
+ * flag-based (see EventStaff.canScanTickets) and is not enforced here.
+ */
+public final class StaffAssignmentValidator {
+
+    private StaffAssignmentValidator() {}
+
+    // Login window: event creation date → event end. Staff can log in as soon as they accept,
+    // regardless of how far in the future the event is. assignmentStartAt/EndAt are kept for
+    // display and task scheduling only and no longer gate authentication.
+    public static LocalDateTime effectiveStart(EventStaff assignment, Event event) {
+        return event.getCreatedDate() != null ? event.getCreatedDate() : LocalDateTime.of(event.getStartDate(), event.getStartTime());
+    }
+
+    public static LocalDateTime effectiveEnd(EventStaff assignment, Event event) {
+        return LocalDateTime.of(event.getEndDate(), event.getEndTime());
+    }
+
+    public static boolean isLoginEligible(EventStaff assignment) {
+        return assignment.getStatus() == StaffStatus.ACCEPTED || assignment.getStatus() == StaffStatus.ACTIVE;
+    }
+
+    public static boolean isOperationallyValid(EventStaff assignment, Event event, LocalDateTime now) {
+        if (!isLoginEligible(assignment) || event.getStatus() == EventStatus.CANCELLED) {
+            return false;
+        }
+        LocalDateTime start = effectiveStart(assignment, event);
+        LocalDateTime end = effectiveEnd(assignment, event);
+        return !now.isBefore(start) && !now.isAfter(end);
+    }
+}

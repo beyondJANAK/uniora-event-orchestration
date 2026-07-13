@@ -1,0 +1,140 @@
+services:
+  # ─── Spring Cloud Config Server ───────────────────────────────────────────
+  config-server:
+    build:
+      context: ./config-server
+      dockerfile: Dockerfile
+    container_name: uniora-config
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    environment:
+      SPRING_CONFIG_IMPORT: ""
+      SPRING_CLOUD_CONFIG_URI: ""
+    ports:
+      - "8888:8888"
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  # ─── Authentication Service ───────────────────────────────────────────────
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: uniora-auth-service
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8090:8090"
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - uniora-network
+
+  # ─── Event Management Service ─────────────────────────────────────────────
+  event-management-service:
+    build:
+      context: .
+      dockerfile: event-management-service/Dockerfile
+    container_name: uniora-event-management-service
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8094:8094"
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - uniora-network
+
+  # ─── Notification Service ─────────────────────────────────────────────────
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: uniora-notification-service
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8095:8095"
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - uniora-network
+
+  # ─── Object Storage Service ───────────────────────────────────────────────
+  object-storage-service:
+    build:
+      context: .
+      dockerfile: object-storage-service/Dockerfile
+    container_name: uniora-object-storage-service
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8092:8092"
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - uniora-network
+
+  # ─── Reporting Service ────────────────────────────────────────────────────
+  reporting-service:
+    build:
+      context: .
+      dockerfile: reporting-service/Dockerfile
+    container_name: uniora-reporting-service
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8096:8096"
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - uniora-network
+
+  # ─── API Gateway ──────────────────────────────────────────────────────────
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: uniora-gateway
+    restart: unless-stopped
+    env_file:
+      - /home/codehimalaya/.config/uniora/.env
+    ports:
+      - "8080:8080"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      event-management-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      object-storage-service:
+        condition: service_started
+      reporting-service:
+        condition: service_started
+    networks:
+      - uniora-network
+
+networks:
+  uniora-network:
+    external: true
+    name: uniora-network

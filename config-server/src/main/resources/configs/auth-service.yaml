@@ -1,0 +1,49 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}?ApplicationName=${spring.application.name}"
+    username: "${POSTGRES_USERNAME:uniora_admin}"
+    password: "${POSTGRES_PASSWORD:uniora@123}"
+    hikari:
+      pool-name: Hikari-uniora-auth
+      maximum-pool-size: 50
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 1000MB
+      file-size-threshold: 3MB
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+  rabbitmq:
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    username: "${RABBITMQ_USERNAME:uniora-rabbit}"
+    password: "${RABBITMQ_PASSWORD:uniora@123}"
+
+
+app:
+  admin:
+    username: admin
+    password: admin@123
+    email: admin@uniora.com
+    full-name: System Administrator
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  login-attempt:
+    max-failures: 5
+    lock-duration-minutes: 15

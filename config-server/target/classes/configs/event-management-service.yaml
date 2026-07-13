@@ -1,0 +1,62 @@
+server:
+  port: 8094
+
+spring:
+  application:
+    name: event-management-service
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:uniora_db}?ApplicationName=${spring.application.name}"
+    username: "${POSTGRES_USERNAME:uniora_admin}"
+    password: "${POSTGRES_PASSWORD:uniora@123}"
+    hikari:
+      pool-name: Hikari-uniora-event
+      maximum-pool-size: 50
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 1000MB
+      file-size-threshold: 3MB
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+  rabbitmq:
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    username: "${RABBITMQ_USERNAME:uniora-rabbit}"
+    password: "${RABBITMQ_PASSWORD:uniora@123}"
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  # Publicly-reachable base URL gateways redirect the customer's browser back to after
+  # payment (through the gateway, hence the /event prefix - StripPrefix=1 strips it before
+  # this service ever sees the request, same as every other inbound route).
+  api-base-url: ${API_BASE_URL:http://localhost:8080/event}
+
+services:
+  auth-service:
+    url: "${AUTH_SERVICE_URL:http://localhost:8090}"
+  object-storage-service:
+    url: "${OBJECT_STORAGE_SERVICE_URL:http://localhost:8092}"
+  esewa:
+    form-url: https://rc-epay.esewa.com.np/api/epay/main/v2/form
+    status-url: https://rc.esewa.com.np/api/epay/transaction/status/
+    product-code: EPAYTEST
+    # Documented eSewa sandbox secret key (developer.esewa.com.np/pages/Test-credentials).
+    secret-key: "8gBm/:&EnhH.1/q"
+  khalti:
+    base-url: https://dev.khalti.com/api/v2
+    # Sandbox secret key from test-admin.khalti.com (Settings > Keys > "Live secret key" -
+    # that label refers to API key versioning, not production; this merchant account itself
+    # only exists in Khalti's sandbox).
+    secret-key: "02660c29faea4632a6029560fa575101"
