@@ -1,0 +1,290 @@
+# ════════════════════════════════════════════════════════════════════════════
+#  Render Blueprint — Uniora Event Orchestration
+#
+#  Topology on Render:
+#    - gateway            → public web service (the ONLY public entry point)
+#    - all other services → private services (pserv), reachable only on
+#                           Render's private network as http://<service-name>:<port>
+#    - PostgreSQL         → Render managed Postgres
+#    - Redis              → Render managed Key Value store
+#    - RabbitMQ / MinIO   → Docker images run as private services with disks
+#
+#  IMPORTANT:
+#    - All services MUST be in the same region for private networking to work.
+#    - Private services (pserv) and disks require a PAID plan (starter).
+#      Only the gateway could theoretically run free, but free instances
+#      spin down and break Eureka heartbeats — use starter everywhere.
+#    - Internal hostnames equal the service names below (e.g. uniora-config).
+# ════════════════════════════════════════════════════════════════════════════
+
+previews:
+  generation: off
+
+databases:
+  - name: uniora-postgres
+    databaseName: uniora_db
+    user: uniora_admin
+    plan: basic-256mb          # or "free" (expires after 30 days)
+    region: singapore
+    ipAllowList: []            # private network access only
+
+services:
+  # ─── Redis (Render managed Key Value) ─────────────────────────────────────
+  - type: keyvalue
+    name: uniora-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []            # private network access only
+
+  # ─── RabbitMQ (Docker image as private service) ───────────────────────────
+  - type: pserv
+    name: uniora-rabbitmq
+    runtime: image
+    image:
+      url: docker.io/library/rabbitmq:3-management-alpine
+    plan: starter
+    region: singapore
+    envVars:
+      - key: RABBITMQ_DEFAULT_USER
+        value: uniora-rabbit
+      - key: RABBITMQ_DEFAULT_PASS
+        generateValue: true    # copy this into RABBITMQ_PASSWORD below after first deploy
+    disk:
+      name: rabbitmq-data
+      mountPath: /var/lib/rabbitmq
+      sizeGB: 1
+
+  # ─── MinIO (Docker image as private service) ──────────────────────────────
+  - type: pserv
+    name: uniora-minio
+    runtime: image
+    image:
+      url: docker.io/minio/minio:latest
+    dockerCommand: minio server /data --console-address ":9001"
+    plan: starter
+    region: singapore
+    envVars:
+      - key: MINIO_ROOT_USER
+        value: minio_admin
+      - key: MINIO_ROOT_PASSWORD
+        value: minio@123       # must match access/secret key in object-storage-service.yaml
+    disk:
+      name: minio-data
+      mountPath: /data
+      sizeGB: 5
+
+  # ─── Eureka Service Registry ──────────────────────────────────────────────
+  - type: pserv
+    name: uniora-eureka
+    runtime: docker
+    dockerContext: ./eureka-server
+    dockerfilePath: ./eureka-server/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: ""
+      - key: SPRING_CLOUD_CONFIG_URI
+        value: ""
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+
+  # ─── Spring Cloud Config Server ───────────────────────────────────────────
+  - type: pserv
+    name: uniora-config
+    runtime: docker
+    dockerContext: ./config-server
+    dockerfilePath: ./config-server/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: ""
+      - key: SPRING_CLOUD_CONFIG_URI
+        value: ""
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+
+  # ─── Auth Service ─────────────────────────────────────────────────────────
+  - type: pserv
+    name: uniora-auth-service
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./auth-service/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: POSTGRES_HOST
+        fromDatabase: { name: uniora-postgres, property: host }
+      - key: POSTGRES_PORT
+        fromDatabase: { name: uniora-postgres, property: port }
+      - key: POSTGRES_DB
+        fromDatabase: { name: uniora-postgres, property: database }
+      - key: POSTGRES_USERNAME
+        fromDatabase: { name: uniora-postgres, property: user }
+      - key: POSTGRES_PASSWORD
+        fromDatabase: { name: uniora-postgres, property: password }
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: uniora-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: uniora-redis, property: port }
+      - key: RABBITMQ_HOST
+        fromService: { type: pserv, name: uniora-rabbitmq, property: host }
+      - key: RABBITMQ_PORT
+        value: "5672"
+      - key: RABBITMQ_USERNAME
+        value: uniora-rabbit
+      - key: RABBITMQ_PASSWORD
+        sync: false            # set in dashboard = value generated for uniora-rabbitmq
+
+  # ─── Event Management Service ─────────────────────────────────────────────
+  - type: pserv
+    name: uniora-event-management-service
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./event-management-service/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: POSTGRES_HOST
+        fromDatabase: { name: uniora-postgres, property: host }
+      - key: POSTGRES_PORT
+        fromDatabase: { name: uniora-postgres, property: port }
+      - key: POSTGRES_DB
+        fromDatabase: { name: uniora-postgres, property: database }
+      - key: POSTGRES_USERNAME
+        fromDatabase: { name: uniora-postgres, property: user }
+      - key: POSTGRES_PASSWORD
+        fromDatabase: { name: uniora-postgres, property: password }
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: uniora-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: uniora-redis, property: port }
+      - key: RABBITMQ_HOST
+        fromService: { type: pserv, name: uniora-rabbitmq, property: host }
+      - key: RABBITMQ_PORT
+        value: "5672"
+      - key: RABBITMQ_USERNAME
+        value: uniora-rabbit
+      - key: RABBITMQ_PASSWORD
+        sync: false
+      - key: AUTH_SERVICE_URL
+        value: http://uniora-auth-service:8090
+      - key: OBJECT_STORAGE_SERVICE_URL
+        value: http://uniora-object-storage-service:8092
+
+  # ─── Notification Service ─────────────────────────────────────────────────
+  - type: pserv
+    name: uniora-notification-service
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./notification-service/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: POSTGRES_HOST
+        fromDatabase: { name: uniora-postgres, property: host }
+      - key: POSTGRES_PORT
+        fromDatabase: { name: uniora-postgres, property: port }
+      - key: POSTGRES_DB
+        fromDatabase: { name: uniora-postgres, property: database }
+      - key: POSTGRES_USERNAME
+        fromDatabase: { name: uniora-postgres, property: user }
+      - key: POSTGRES_PASSWORD
+        fromDatabase: { name: uniora-postgres, property: password }
+      - key: RABBITMQ_HOST
+        fromService: { type: pserv, name: uniora-rabbitmq, property: host }
+      - key: RABBITMQ_PORT
+        value: "5672"
+      - key: RABBITMQ_USERNAME
+        value: uniora-rabbit
+      - key: RABBITMQ_PASSWORD
+        sync: false
+      - key: AUTH_SERVICE_URL
+        value: http://uniora-auth-service:8090
+
+  # ─── Object Storage Service ───────────────────────────────────────────────
+  - type: pserv
+    name: uniora-object-storage-service
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./object-storage-service/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: POSTGRES_HOST
+        fromDatabase: { name: uniora-postgres, property: host }
+      - key: POSTGRES_PORT
+        fromDatabase: { name: uniora-postgres, property: port }
+      - key: POSTGRES_DB
+        fromDatabase: { name: uniora-postgres, property: database }
+      - key: POSTGRES_USERNAME
+        fromDatabase: { name: uniora-postgres, property: user }
+      - key: POSTGRES_PASSWORD
+        fromDatabase: { name: uniora-postgres, property: password }
+      - key: MINIO_URL
+        value: http://uniora-minio:9000
+
+  # ─── Reporting Service ────────────────────────────────────────────────────
+  - type: pserv
+    name: uniora-reporting-service
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./reporting-service/Dockerfile
+    plan: starter
+    region: singapore
+    envVars:
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: POSTGRES_HOST
+        fromDatabase: { name: uniora-postgres, property: host }
+      - key: POSTGRES_PORT
+        fromDatabase: { name: uniora-postgres, property: port }
+      - key: POSTGRES_DB
+        fromDatabase: { name: uniora-postgres, property: database }
+      - key: POSTGRES_USERNAME
+        fromDatabase: { name: uniora-postgres, property: user }
+      - key: POSTGRES_PASSWORD
+        fromDatabase: { name: uniora-postgres, property: password }
+
+  # ─── API Gateway (PUBLIC entry point) ─────────────────────────────────────
+  - type: web
+    name: uniora-gateway
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./gateway/Dockerfile
+    plan: starter
+    region: singapore
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: SPRING_CONFIG_IMPORT
+        value: configserver:http://uniora-config:8888
+      - key: EUREKA_DEFAULT_ZONE
+        value: http://uniora-eureka:8761/eureka
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: uniora-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: uniora-redis, property: port }
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false            # set your frontend origin(s) in the dashboard
