@@ -2,7 +2,7 @@ name: Deploy to Azure VM
 
 on:
   push:
-    branches: [main]
+    branches: [staging]
   workflow_dispatch: {}
 
 concurrency:
@@ -25,5 +25,5 @@ jobs:
             # Update this repo first so we always execute the LATEST deploy.sh
             cd /opt/uniora/uniora-event-orchestration
             git fetch origin
-            git reset --hard origin/main
+            git reset --hard origin/staging
             bash deploy/deploy.sh

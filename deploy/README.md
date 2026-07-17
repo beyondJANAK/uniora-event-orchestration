@@ -9,7 +9,7 @@ BACKEND: git push origin main
    └─► GitHub Actions (backend repo workflow)
           └─► SSH into Azure VM
                  └─► uniora-event-orchestration/deploy/deploy.sh
-                        ├─ git reset --hard origin/main   (backend only)
+                        ├─ git reset --hard origin/staging   (backend only)
                         ├─ mvn package
                         └─ docker compose up -d --build
                              (postgres, redis, rabbitmq, minio, eureka,
@@ -19,7 +19,7 @@ FRONTEND: git push origin main
    └─► GitHub Actions (frontend repo workflow)
           └─► SSH into Azure VM
                  └─► uniora-event-orchestration-fe/deploy/deploy.sh
-                        ├─ git reset --hard origin/main   (frontend only)
+                        ├─ git reset --hard origin/staging   (frontend only)
                         └─ docker compose up -d --build
                              (next.js frontend + caddy reverse proxy)
 ```
@@ -167,7 +167,7 @@ ssh-copy-id -i ci_key.pub uniora@<VM_IP>
 ```
 
 The workflows (`.github/workflows/deploy.yml` in each repo) trigger on every
-push to `main` and can also be run manually from the *Actions* tab
+push to `staging` and can also be run manually from the *Actions* tab
 (*workflow_dispatch*). Watch the live log there on the first push.
 
 ## Part 5 — Domain + HTTPS (optional, once)
@@ -182,9 +182,9 @@ Caddy obtains and renews the Let's Encrypt certificate automatically.
 
 ## Day-to-day
 
-- **Deploy backend:** push to `main` in the backend repo — only the backend
+- **Deploy backend:** push to `staging` in the backend repo — only the backend
   stack redeploys.
-- **Deploy frontend:** push to `main` in the frontend repo — only the
+- **Deploy frontend:** push to `staging` in the frontend repo — only the
   frontend + Caddy redeploy.
 - **Deploy another branch manually:** `DEPLOY_BRANCH=dev deploy/deploy.sh` on
   the VM (in whichever repo you want).

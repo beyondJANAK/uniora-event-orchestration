@@ -10,12 +10,12 @@
 #    /opt/uniora/uniora-event-orchestration       (this repo)
 #    /opt/uniora/uniora-event-orchestration/.env  (secrets, NOT in git)
 #
-#  Usage:  deploy/deploy.sh            # deploys origin/main
+#  Usage:  deploy/deploy.sh            # deploys origin/staging
 #          DEPLOY_BRANCH=dev deploy/deploy.sh
 # ════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
-BRANCH="${DEPLOY_BRANCH:-main}"
+BRANCH="${DEPLOY_BRANCH:-staging}"
 BACKEND_DIR="${UNIORA_BACKEND_DIR:-/opt/uniora/uniora-event-orchestration}"
 
 log() { echo "[backend-deploy $(date +%H:%M:%S)] $*"; }
