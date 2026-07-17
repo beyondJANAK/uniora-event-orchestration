@@ -1,4 +1,102 @@
 services:
+  # ─── PostgreSQL ───────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniora-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniora_admin -d uniora_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: uniora-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── MinIO Object Storage ─────────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: uniora-minio
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── RabbitMQ ─────────────────────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: uniora-rabbit
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Eureka Service Registry ──────────────────────────────────────────────
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    container_name: uniora-eureka
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SPRING_CONFIG_IMPORT: ""
+      SPRING_CLOUD_CONFIG_URI: ""
+    ports:
+      - "8761:8761"
+    networks:
+      - uniora-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
   # ─── Spring Cloud Config Server ───────────────────────────────────────────
   config-server:
     build:
@@ -7,7 +105,7 @@ services:
     container_name: uniora-config
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     environment:
       SPRING_CONFIG_IMPORT: ""
       SPRING_CLOUD_CONFIG_URI: ""
@@ -30,11 +128,15 @@ services:
     container_name: uniora-auth-service
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8090:8090"
     depends_on:
       config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - uniora-network
@@ -47,11 +149,15 @@ services:
     container_name: uniora-event-management-service
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8094:8094"
     depends_on:
       config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - uniora-network
@@ -64,11 +170,15 @@ services:
     container_name: uniora-notification-service
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8095:8095"
     depends_on:
       config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - uniora-network
@@ -81,11 +191,15 @@ services:
     container_name: uniora-object-storage-service
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8092:8092"
     depends_on:
       config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       - uniora-network
@@ -98,11 +212,13 @@ services:
     container_name: uniora-reporting-service
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8096:8096"
     depends_on:
       config-server:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     networks:
       - uniora-network
@@ -115,7 +231,7 @@ services:
     container_name: uniora-gateway
     restart: unless-stopped
     env_file:
-      - /home/codehimalaya/.config/uniora/.env
+      - .env
     ports:
       - "8080:8080"
     depends_on:
@@ -134,7 +250,12 @@ services:
     networks:
       - uniora-network
 
+volumes:
+  postgres_data:
+  minio_data:
+  rabbitmq_data:
+
 networks:
   uniora-network:
-    external: true
+    driver: bridge
     name: uniora-network
