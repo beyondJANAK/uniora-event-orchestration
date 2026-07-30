@@ -8,9 +8,11 @@ import com.uniora.ems.dto.req.UpdateAssignmentRoleReq;
 import com.uniora.ems.dto.res.EventStaffRes;
 import com.uniora.ems.dto.res.SearchStaffUserRes;
 import com.uniora.ems.dto.res.StaffConflictRes;
+import com.uniora.ems.chat.ChatSessionRegistry;
 import com.uniora.ems.entity.Event;
 import com.uniora.ems.entity.EventStaff;
 import com.uniora.ems.entity.StaffIdentity;
+import com.uniora.ems.enums.ChatSenderType;
 import com.uniora.ems.enums.EventRole;
 import com.uniora.ems.enums.StaffActivityAction;
 import com.uniora.ems.enums.StaffStatus;
@@ -55,6 +57,7 @@ public class EventStaffService {
     private final StaffActivityLogService activityLogService;
     private final NotificationPublisher notificationPublisher;
     private final AuthenticatedUser authenticatedUser;
+    private final ChatSessionRegistry chatSessionRegistry;
     private final String className = this.getClass().getName();
 
     @Value("${app.frontend-url:http://localhost:3000}")
@@ -129,6 +132,11 @@ public class EventStaffService {
         staff.setRemovedBy(authenticatedUser.getId());
         staff.setRemovalReason(req.getReason());
         eventStaffRepository.save(staff);
+
+        // Kick any live chat session immediately - they lose room access now, not at their
+        // next reconnect attempt.
+        chatSessionRegistry.disconnectParticipant(eventId, ChatSenderType.STAFF, staff.getStaffIdentityId(),
+                "Removed from event");
 
         StaffIdentity identity = staffIdentityRepository.findById(staff.getStaffIdentityId()).orElse(null);
         activityLogService.log(eventId, staff.getId(), staff.getStaffIdentityId(),

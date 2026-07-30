@@ -250,6 +250,33 @@ services:
     networks:
       - uniora-network
 
+  # ─── coturn (STUN/TURN for WebRTC voice) ──────────────────────────────────
+  # Public STUN alone (e.g. Google's) is enough for most direct P2P connections, but fails
+  # behind symmetric NAT / restrictive campus-wifi / mobile-carrier NATs - TURN is what makes
+  # the walkie-talkie feature actually reliable off your own LAN.
+  #
+  # Uses one static long-lived credential (TURN_USERNAME/TURN_CREDENTIAL in .env) rather than
+  # coturn's time-limited REST-API secret scheme - simpler to wire straight into frontend env
+  # vars, at the cost of the credential never expiring on its own. Fine for this project's
+  # current scale; if that ever matters, switch to --use-auth-secret and mint short-lived
+  # credentials from a backend endpoint instead of shipping a static one to the browser.
+  #
+  # In production, TURN_EXTERNAL_IP must be the container's real public IP so clients get a
+  # reachable relay address instead of a docker-internal one.
+  coturn:
+    image: coturn/coturn:latest
+    container_name: uniora-coturn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --realm=${TURN_REALM:-uniora.local}
+      - --user=${TURN_USERNAME:-uniora}:${TURN_CREDENTIAL:-change-me-in-prod}
+      - --no-cli
+      - --external-ip=${TURN_EXTERNAL_IP:-}
+
 volumes:
   postgres_data:
   minio_data:

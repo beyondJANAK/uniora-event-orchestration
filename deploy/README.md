@@ -1,13 +1,13 @@
-# Deploying Uniora to an Azure VM (GitHub → VM auto-deploy)
+# Deploying Uniora to an AWS VM (GitHub → VM auto-deploy)
 
 Backend and frontend are **separate repos with separate, independent
 pipelines** — a push to one never touches the other. Both deploy to the same
 VM, each with its own compose stack and its own deploy script.
 
 ```
-BACKEND: git push origin main
+BACKEND: git push origin staging
    └─► GitHub Actions (backend repo workflow)
-          └─► SSH into Azure VM
+          └─► SSH into the VM
                  └─► uniora-event-orchestration/deploy/deploy.sh
                         ├─ git reset --hard origin/staging   (backend only)
                         ├─ mvn package
@@ -15,9 +15,9 @@ BACKEND: git push origin main
                              (postgres, redis, rabbitmq, minio, eureka,
                               config-server, 5 services, gateway)
 
-FRONTEND: git push origin main
+FRONTEND: git push origin staging
    └─► GitHub Actions (frontend repo workflow)
-          └─► SSH into Azure VM
+          └─► SSH into the VM
                  └─► uniora-event-orchestration-fe/deploy/deploy.sh
                         ├─ git reset --hard origin/staging   (frontend only)
                         └─ docker compose up -d --build
@@ -31,41 +31,41 @@ FRONTEND: git push origin main
   once before the first frontend deploy (its script checks and tells you).
 - Public surface: ports **80/443 only** (Caddy → Next.js → `/backend/*`
   proxied server-side to the gateway). Nothing else is reachable from the
-  internet — the other exposed ports are blocked by the Azure NSG.
+  internet — the other exposed ports are blocked by the AWS security group.
 
 ---
 
-## Part 1 — Create the Azure VM (once)
+## Part 1 — Create the VM on AWS (once)
+
+Minimum spec: **2 vCPU / 8 GB RAM / 64 GB disk** — 7 JVMs + Postgres +
+RabbitMQ + MinIO + Redis + Next.js need the 8 GB.
+
+### Option A — EC2
+
+1. Console → EC2 → region **ap-southeast-1 (Singapore)** → **Launch instance**.
+2. Name `uniora-vm`; AMI **Ubuntu Server 24.04 LTS (x86_64)**; type **t3.large**.
+3. **Key pair** → create `uniora-vm-key` (.pem) → `mv` to `~/.ssh/`, `chmod 600`.
+4. **Security group**: allow SSH (22) from *My IP*, HTTP (80) and HTTPS (443)
+   from Anywhere. Nothing else — the other service ports stay internal.
+5. Storage: **64 GB gp3**. Launch.
+6. **Elastic IPs → Allocate → Associate** with the instance (static IP so DNS
+   and the GitHub `VM_HOST` secret never go stale).
+
+### Option B — Lightsail (simpler, flat $40/mo for the 8 GB plan)
+
+Lightsail console → Create instance → Singapore → Ubuntu 24.04 → **8 GB**
+plan → Create. Then Networking tab: attach a **static IP** and open ports
+80 + 443 (22 is open by default).
+
+On AWS the default SSH user is **`ubuntu`**:
 
 ```bash
-az login
-az group create -n uniora-rg -l southeastasia
-
-az vm create \
-  -g uniora-rg -n uniora-vm \
-  --image Ubuntu2404 \
-  --size Standard_B2ms \
-  --admin-username uniora \
-  --generate-ssh-keys \
-  --public-ip-sku Standard
-
-az vm open-port -g uniora-rg -n uniora-vm --port 80,443 --priority 900
-```
-
-- `Standard_B2ms` (2 vCPU / 8 GB) is the minimum that comfortably fits 7 JVMs +
-  Postgres + RabbitMQ + MinIO + Redis + Next.js.
-- `--generate-ssh-keys` puts the private key at `~/.ssh/id_rsa` on your laptop.
-- Note the public IP the command prints (`VM_IP` below).
-
-Optional but recommended — static IP so DNS/secrets never go stale:
-
-```bash
-az network public-ip update -g uniora-rg -n uniora-vmPublicIP --allocation-method Static
+ssh -i ~/.ssh/uniora-vm-key.pem ubuntu@<VM_IP>
 ```
 
 ## Part 2 — Prepare the VM (once)
 
-SSH in: `ssh uniora@<VM_IP>`
+SSH in: `ssh ubuntu@<VM_IP>`
 
 ```bash
 # Docker
@@ -155,14 +155,14 @@ New repository secret*:
 | Secret       | Value                                                        |
 |--------------|--------------------------------------------------------------|
 | `VM_HOST`    | the VM's public IP (or DNS name)                             |
-| `VM_USER`    | `uniora`                                                     |
+| `VM_USER`    | `ubuntu`                                                     |
 | `VM_SSH_KEY` | contents of a **private** key that can SSH into the VM       |
 
 Recommended — dedicated CI key instead of your personal one:
 
 ```bash
 ssh-keygen -t ed25519 -f ci_key -N ""
-ssh-copy-id -i ci_key.pub uniora@<VM_IP>
+ssh-copy-id -i ci_key.pub ubuntu@<VM_IP>
 # paste ci_key (the private file) into VM_SSH_KEY, then delete it locally
 ```
 
@@ -189,14 +189,14 @@ Caddy obtains and renews the Let's Encrypt certificate automatically.
 - **Deploy another branch manually:** `DEPLOY_BRANCH=dev deploy/deploy.sh` on
   the VM (in whichever repo you want).
 - **Logs:** `docker logs -f uniora-gateway` (or any container name).
-- **Rollback:** `git revert <bad-commit> && git push origin main` — the
+- **Rollback:** `git revert <bad-commit> && git push origin staging` — the
   pipeline redeploys the reverted state.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Action fails at SSH step | `VM_HOST`/`VM_USER`/`VM_SSH_KEY` secrets; NSG allows port 22 |
+| Action fails at SSH step | `VM_HOST`/`VM_USER`/`VM_SSH_KEY` secrets; security group allows port 22 |
 | `deploy.sh: .env is missing` | create `/opt/uniora/uniora-event-orchestration/.env` (Part 2.3) |
 | `network uniora-network not found` (frontend stack) | start the backend stack first — it creates the network |
 | Containers restart-looping | `docker logs <name>`; usually a wrong value in `.env` |

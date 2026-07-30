@@ -183,4 +183,13 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String MY_WAITLIST_URL = API_VERSION + "/waitlist/my";
         public static final String COUNT = "/count";
     }
+
+    public static class Room {
+        public static final String ORGANIZER_ROOM_URL = API_VERSION + "/events/{eventId}/room";
+        public static final String STAFF_ROOM_URL = API_VERSION + "/staff/events/{eventId}/room";
+        public static final String WS_TICKET = "/ws-ticket";
+        public static final String MESSAGES = "/messages";
+        public static final String UNREAD_COUNT = "/unread-count";
+        public static final String READ = "/read";
+    }
 }

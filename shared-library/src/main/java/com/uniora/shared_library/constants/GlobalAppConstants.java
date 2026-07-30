@@ -37,6 +37,9 @@ public class GlobalAppConstants {
             // OTP-issued session token, validated by event-management-service's own
             // StaffAuthInterceptor - not the shared user JWT gate.
             "/api/v1/staff/**",
+            // Event chat room WebSocket handshake - authenticated by its own one-time ticket
+            // (ChatHandshakeInterceptor/ChatTicketService), not the shared JWT gate.
+            "/ws/**",
             "/actuator/**",
             "/public/**",
             "/error"
