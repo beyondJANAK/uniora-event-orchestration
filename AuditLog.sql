@@ -22,6 +22,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_table_name   ON audit_logs (table_name);
 CREATE INDEX IF NOT EXISTS idx_audit_reference_id ON audit_logs (reference_id);
 CREATE INDEX IF NOT EXISTS idx_audit_action_date  ON audit_logs (action_date);
 CREATE INDEX IF NOT EXISTS idx_audit_rel_id       ON audit_logs (rel_id);
+CREATE INDEX IF NOT EXISTS idx_audit_action_by    ON audit_logs (action_by);
 CREATE INDEX IF NOT EXISTS idx_audit_row_data_gin ON audit_logs USING gin (row_data);
 -- Matches: WHERE table_name = ? AND reference_id = ? ORDER BY action_date DESC
 CREATE INDEX IF NOT EXISTS idx_audit_history      ON audit_logs (table_name, reference_id, action_date DESC);

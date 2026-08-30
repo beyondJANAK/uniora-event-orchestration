@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/internal")
@@ -34,6 +36,14 @@ public class InternalController extends BaseController {
                 successResponse(
                         internalUserService.generateActivationLink(id, kind),
                         Message.SUCCESS, "Link"));
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<GlobalApiRes<List<UserInternalRes>>> listUsersByType(@RequestParam String userType) {
+        return ResponseEntity.ok(
+                successResponse(
+                        internalUserService.listByType(userType),
+                        Message.SUCCESS, "Users"));
     }
 
     @GetMapping("/users/search")

@@ -4,6 +4,7 @@ import com.uniora.auth_service.dto.res.UserInternalRes;
 import com.uniora.auth_service.entity.User;
 import com.uniora.auth_service.enums.LinkKind;
 import com.uniora.auth_service.enums.user.UserStatus;
+import com.uniora.auth_service.enums.user.UserType;
 import com.uniora.auth_service.repo.UserRepository;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.utils.EntityLookupUtil;
@@ -11,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RefreshScope
@@ -26,6 +29,17 @@ public class InternalUserService {
     public UserInternalRes getUserById(Long id) {
         User user = EntityLookupUtil.findByIdOrThrow(userRepository, id, "User");
         return toRes(user);
+    }
+
+    public List<UserInternalRes> listByType(String userType) {
+        UserType type;
+        try {
+            type = UserType.valueOf(userType);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Unknown user type: " + userType);
+        }
+        return userRepository.findByUserTypeAndStatus(type, UserStatus.ACTIVE.getCode())
+                .stream().map(this::toRes).toList();
     }
 
     public UserInternalRes searchByEmailOrPhone(String query) {

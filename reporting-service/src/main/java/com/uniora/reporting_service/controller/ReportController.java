@@ -105,6 +105,12 @@ public class ReportController extends BaseController {
         return ResponseEntity.ok(successResponse(reportService.getPayoutsReport(urn), Message.SUCCESS, "Payouts report fetched"));
     }
 
+    @GetMapping(ApiConstants.EXPORT_PAYOUTS)
+    public ResponseEntity<byte[]> exportPayouts(@RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) throws IOException {
+        List<PayoutReportRow> rows = reportService.getPayoutsReport(urn);
+        return excelResponse(ExcelUtil.generateExcel(rows, "Payouts Report", PayoutReportRow.class), "payouts-report.xlsx");
+    }
+
     private ResponseEntity<byte[]> excelResponse(byte[] bytes, String filename) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));

@@ -20,7 +20,7 @@ public class AuditLogsService {
 
     public PaginatedRes<AuditLogRes> fetchAuditLogs(AuditLogFilterReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
-        return PaginatedResHandler.getPaginatedData(auditLogMapper.fetchAuditLogs(req.getPagination(), req.getSearchValue(), req.getAction()));
+        return PaginatedResHandler.getPaginatedData(auditLogMapper.fetchAuditLogs(req.getPagination(), req.getSearchValue(), req.getAction(), req.getFromDate(), req.getToDate()));
     }
 
     public PaginatedRes<AuditLogRes> fetchAuditLogHistory(AuditLogHistoryFilterReq req, String urn) {

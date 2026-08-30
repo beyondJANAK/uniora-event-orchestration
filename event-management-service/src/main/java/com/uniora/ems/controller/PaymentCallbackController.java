@@ -34,13 +34,13 @@ public class PaymentCallbackController {
     private String frontendUrl;
 
     @GetMapping(ApiConstants.Booking.PAYMENT_CALLBACK)
-    public ResponseEntity<Void> handleCallback(@PathVariable String gateway, @RequestParam Map<String, String> params) {
+    public ResponseEntity<Void> handleCallback(@PathVariable String gateway, @PathVariable String txn, @PathVariable String outcome, @RequestParam Map<String, String> params) {
         String urn = "gateway-callback-" + UUID.randomUUID();
         Long bookingId = null;
         try {
-            bookingId = bookingService.handleGatewayCallback(gateway, params, urn).bookingId();
+            bookingId = bookingService.handleGatewayCallback(gateway, txn, outcome, params, urn).bookingId();
         } catch (Exception e) {
-            log.error("Payment callback failed for gateway={}: {}", gateway, e.getMessage());
+            log.error("Payment callback failed for gateway={}, txn={}: {}", gateway, txn, e.getMessage());
         }
 
         String redirectUrl = bookingId != null

@@ -43,7 +43,7 @@ app:
     password: admin@123
     email: admin@uniora.com
     full-name: System Administrator
-  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  frontend-url: "${FRONTEND_URL:http://localhost:3000}"
   login-attempt:
     max-failures: 5
     lock-duration-minutes: 15

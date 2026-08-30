@@ -17,4 +17,5 @@ public class ApiConstants extends GlobalApiConstants {
     public static final String EXPORT_BOOKINGS = "/bookings/export";
     public static final String EXPORT_REVENUE = "/revenue/export";
     public static final String PAYOUTS_REPORT = "/payouts";
+    public static final String EXPORT_PAYOUTS = "/payouts/export";
 }

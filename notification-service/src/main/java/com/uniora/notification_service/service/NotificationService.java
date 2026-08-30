@@ -3,6 +3,7 @@ package com.uniora.notification_service.service;
 import com.uniora.notification_service.dto.req.NotificationFilterReq;
 import com.uniora.notification_service.dto.req.SendNotificationReq;
 import com.uniora.notification_service.dto.res.NotificationLogRes;
+import com.uniora.notification_service.dto.res.StaffContactRes;
 import com.uniora.notification_service.dto.res.UserInfoRes;
 import com.uniora.notification_service.entity.NotificationLog;
 import com.uniora.notification_service.entity.NotificationTemplate;
@@ -59,6 +60,9 @@ public class NotificationService {
 
     @Value("${services.auth-service.url:http://localhost:8090}")
     private String authServiceUrl;
+
+    @Value("${services.event-management-service.url:http://localhost:8094}")
+    private String eventServiceUrl;
 
     @Transactional
     public void processNotificationEvent(NotificationEvent event) {
@@ -207,8 +211,7 @@ public class NotificationService {
         );
     }
 
-    @Transactional
-    public boolean sendManualNotification(SendNotificationReq req, String urn) {
+    public int sendManualNotification(SendNotificationReq req, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
 
         boolean hasTemplate = req.getTemplateName() != null;
@@ -219,8 +222,49 @@ public class NotificationService {
                     "Either a template or custom message content (email/in-app body) is required");
         }
 
-        NotificationEvent event = NotificationEvent.builder()
-                .userId(req.getUserId())
+        SendNotificationReq.BroadcastTarget target = req.getTarget() != null ? req.getTarget() : SendNotificationReq.BroadcastTarget.SINGLE_USER;
+        List<NotificationEvent> events = switch (target) {
+            case SINGLE_USER -> {
+                if (req.getUserId() == null) {
+                    throw new com.uniora.shared_library.exception.BadRequestException("userId is required for a single-recipient send");
+                }
+                yield List.of(buildEvent(req, req.getUserId(), null, null));
+            }
+            case ALL_CUSTOMERS -> fetchCustomerUsers().stream()
+                    .map(u -> buildEvent(req, u.getId(), u.getEmail(), u.getFullName()))
+                    .toList();
+            case EVENT_STAFF -> {
+                if (req.getEventId() == null) {
+                    throw new com.uniora.shared_library.exception.BadRequestException("eventId is required for an event-staff broadcast");
+                }
+                yield fetchEventStaffContacts(req.getEventId()).stream()
+                        .filter(s -> s.getEmail() != null && !s.getEmail().isBlank())
+                        .map(s -> buildEvent(req, null, s.getEmail(), s.getFullName()))
+                        .toList();
+            }
+        };
+
+        // Each recipient is dispatched independently (not wrapped in one outer transaction) so that
+        // one recipient's failure - a bad email, a downstream lookup error - doesn't roll back the
+        // NotificationLog rows already written for recipients processed earlier in the batch.
+        int sent = 0;
+        for (NotificationEvent event : events) {
+            try {
+                processNotificationEvent(event);
+                sent++;
+            } catch (Exception e) {
+                log.error("Manual notification failed for recipient (userId={}, email={}): {}",
+                        event.getUserId(), event.getRecipientEmail(), e.getMessage());
+            }
+        }
+        return sent;
+    }
+
+    private NotificationEvent buildEvent(SendNotificationReq req, Long userId, String recipientEmail, String recipientName) {
+        return NotificationEvent.builder()
+                .userId(userId)
+                .recipientEmail(recipientEmail)
+                .recipientName(recipientName)
                 .templateName(req.getTemplateName())
                 .channels(req.getChannels())
                 .variables(req.getVariables())
@@ -228,8 +272,30 @@ public class NotificationService {
                 .customEmailBody(req.getCustomEmailBody())
                 .customInAppBody(req.getCustomInAppBody())
                 .build();
-        processNotificationEvent(event);
-        return true;
+    }
+
+    private List<UserInfoRes> fetchCustomerUsers() {
+        try {
+            GlobalApiRes<List<UserInfoRes>> response = monoWebClient
+                    .doGet(new ParameterizedTypeReference<GlobalApiRes<List<UserInfoRes>>>() {}, authServiceUrl + "/api/v1/internal/users?userType=CUSTOMER")
+                    .block();
+            return response != null && response.getData() != null ? response.getData() : List.of();
+        } catch (Exception e) {
+            log.error("Failed to fetch customer users: {}", e.getMessage());
+            throw new ResourceNotFoundException("Could not retrieve customer list");
+        }
+    }
+
+    private List<StaffContactRes> fetchEventStaffContacts(Long eventId) {
+        try {
+            GlobalApiRes<List<StaffContactRes>> response = monoWebClient
+                    .doGet(new ParameterizedTypeReference<GlobalApiRes<List<StaffContactRes>>>() {}, eventServiceUrl + "/api/v1/internal/events/" + eventId + "/staff")
+                    .block();
+            return response != null && response.getData() != null ? response.getData() : List.of();
+        } catch (Exception e) {
+            log.error("Failed to fetch event staff for eventId={}: {}", eventId, e.getMessage());
+            throw new ResourceNotFoundException("Could not retrieve staff list for event: " + eventId);
+        }
     }
 
     private UserInfoRes fetchUserInfo(Long userId) {

@@ -2,7 +2,10 @@ server:
   port: 8080
   netty:
     connection-timeout: 5000
-    idle-timeout: 15000
+    # Long-lived WebSocket connections (event chat/voice) count as "idle" between messages from
+    # the server's point of view - a short idle-timeout here silently kills them mid-session.
+    # 15s was fine when every route was plain request/response; now it isn't.
+    idle-timeout: 300000
 
 spring:
   main:
@@ -42,6 +45,20 @@ spring:
               uri: lb://object-storage-service
               predicates:
                 - Path=/document/**
+              filters:
+                - StripPrefix=1
+
+            # Event chat/voice WebSocket - matched BEFORE the general /event/** route below
+            # (Spring Cloud Gateway takes the first matching route). Deliberately has NO
+            # CircuitBreaker filter: that filter's TimeLimiter (resilience4j.timelimiter.
+            # configs.default, 10s) is fine for request/response calls but forcibly tears down
+            # any connection - including a long-lived WebSocket - still open past that timeout.
+            # That was silently killing chat/voice connections every ~10s and causing the
+            # client's reconnect loop.
+            - id: event-ws
+              uri: lb://event-management-service
+              predicates:
+                - Path=/event/ws/**
               filters:
                 - StripPrefix=1
 

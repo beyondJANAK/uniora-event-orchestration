@@ -37,7 +37,7 @@ spring:
     password: "${RABBITMQ_PASSWORD:uniora@123}"
 
 app:
-  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  frontend-url: "${FRONTEND_URL:http://localhost:3000}"
   # Publicly-reachable base URL gateways redirect the customer's browser back to after
   # payment (through the gateway, hence the /event prefix - StripPrefix=1 strips it before
   # this service ever sees the request, same as every other inbound route).

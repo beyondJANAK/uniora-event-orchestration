@@ -50,4 +50,6 @@ public interface UserRepository extends GenericRepo<User, Long> {
 
     // Count pending
     long countByUserTypeAndVerificationStatus(UserType userType, VerificationStatus status);
+
+    List<User> findByUserTypeAndStatus(UserType userType, int status);
 }

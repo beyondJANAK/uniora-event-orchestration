@@ -110,6 +110,15 @@ public class EventStaffService {
                 .toList();
     }
 
+    public List<EventStaffRes> listActiveStaffForNotification(Long eventId, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");
+        return eventStaffRepository.findByEventId(eventId).stream()
+                .filter(s -> isNonTerminal(s.getStatus()))
+                .map(this::toRes)
+                .toList();
+    }
+
     public EventStaffRes getStaffDetail(Long eventId, Long id, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");

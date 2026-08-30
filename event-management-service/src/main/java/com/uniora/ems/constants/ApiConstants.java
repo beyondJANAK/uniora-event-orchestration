@@ -115,7 +115,7 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String RECEIPT = Generic.FETCH_BY_ID + "/receipt";
         public static final String CANCEL = Generic.FETCH_BY_ID + "/cancel";
         public static final String TRANSFER = Generic.FETCH_BY_ID + "/transfer";
-        public static final String PAYMENT_CALLBACK = "/payment/{gateway}/callback";
+        public static final String PAYMENT_CALLBACK = "/payment/{gateway}/callback/{txn}/{outcome}";
     }
 
     public static class Feedback {

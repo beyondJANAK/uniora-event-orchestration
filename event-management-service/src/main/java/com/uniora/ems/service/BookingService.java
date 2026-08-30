@@ -222,9 +222,9 @@ public class BookingService {
                 .build();
         payment = paymentRepository.save(payment);
 
-        String callbackUrl = apiBaseUrl + "/api/v1/bookings/payment/" + gateway.name().toLowerCase() + "/callback?txn=" + merchantTxnId;
-        String successUrl = callbackUrl;
-        String failureUrl = callbackUrl + "&outcome=failure";
+        String callbackBase = apiBaseUrl + "/api/v1/bookings/payment/" + gateway.name().toLowerCase() + "/callback/" + merchantTxnId;
+        String successUrl = callbackBase + "/success";
+        String failureUrl = callbackBase + "/failure";
 
         GatewayInitiateResult result = gatewayService.initiate(payment, booking, successUrl, failureUrl);
         if (result.getGatewayRef() != null) {
@@ -245,7 +245,7 @@ public class BookingService {
     public record CallbackResult(Long bookingId, boolean success) {}
 
     @Transactional
-    public CallbackResult handleGatewayCallback(String gatewayName, Map<String, String> params, String urn) {
+    public CallbackResult handleGatewayCallback(String gatewayName, String merchantTxnId, String outcome, Map<String, String> params, String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         PaymentGateway gateway;
         try {
@@ -254,7 +254,6 @@ public class BookingService {
             throw new BadRequestException("Unsupported payment gateway: " + gatewayName);
         }
 
-        String merchantTxnId = gateway == PaymentGateway.KHALTI ? params.get("purchase_order_id") : params.get("txn");
         if (merchantTxnId == null) {
             throw new BadRequestException("Missing payment reference in gateway callback");
         }
@@ -265,7 +264,7 @@ public class BookingService {
             return new CallbackResult(payment.getBookingId(), true);
         }
 
-        if ("failure".equals(params.get("outcome"))) {
+        if ("failure".equals(outcome)) {
             payment.setStatus(PaymentStatus.FAILED);
             payment.setFailureReason("Payment cancelled or failed at the gateway");
             paymentRepository.save(payment);
