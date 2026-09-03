@@ -389,6 +389,9 @@ public class BookingService {
         if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.REFUNDED || booking.getStatus() == BookingStatus.EXPIRED) {
             throw new BadRequestException("This booking cannot be cancelled in its current state");
         }
+        if (booking.getCheckedInAt() != null) {
+            throw new BadRequestException("This ticket has already been checked in and cannot be cancelled");
+        }
 
         // Block cancellation within 24 hours of event start.
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
@@ -516,6 +519,7 @@ public class BookingService {
                 .createdDate(booking.getCreatedDate())
                 .cancelledAt(booking.getCancelledAt())
                 .cancelledReason(booking.getCancelledReason())
+                .checkedInAt(booking.getCheckedInAt())
                 .items(items.stream().map(this::toBookingItemRes).toList())
                 .latestPayment(latestPayment != null ? toPaymentRes(latestPayment) : null)
                 .build();
@@ -551,6 +555,9 @@ public class BookingService {
         assertOwnsBooking(booking);
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new com.uniora.shared_library.exception.BadRequestException("Only confirmed bookings can be transferred");
+        }
+        if (booking.getCheckedInAt() != null) {
+            throw new com.uniora.shared_library.exception.BadRequestException("This ticket has already been checked in and cannot be transferred");
         }
         Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, booking.getEventId(), "Event");
         LocalDateTime eventStart = LocalDateTime.of(event.getStartDate(), event.getStartTime());

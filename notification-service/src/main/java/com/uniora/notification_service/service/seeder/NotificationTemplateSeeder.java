@@ -84,6 +84,38 @@ public class NotificationTemplateSeeder {
                     "userName,amount,bookingCount",
                     "Sent when an admin records a payout settling an organizer's pending earnings."
             );
+            seedTemplate(
+                    "BOOKING_CANCELLED",
+                    "Your booking for {{eventTitle}} has been cancelled",
+                    "<p>Hi {{userName}},</p><p>Your booking <strong>{{bookingNumber}}</strong> for <strong>{{eventTitle}}</strong> has been cancelled.</p><p>If you're expecting a refund, it will be processed to your registered refund account.</p>",
+                    "Booking {{bookingNumber}} for {{eventTitle}} has been cancelled.",
+                    "userName,bookingNumber,eventTitle",
+                    "Sent when a customer cancels their own booking."
+            );
+            seedTemplate(
+                    "TICKET_TRANSFERRED",
+                    "Your ticket for {{eventTitle}} has been transferred",
+                    "<p>Hi {{userName}},</p><p>Booking <strong>{{bookingNumber}}</strong> for <strong>{{eventTitle}}</strong> has been transferred to <strong>{{newName}}</strong>.</p>",
+                    "Booking {{bookingNumber}} for {{eventTitle}} transferred to {{newName}}.",
+                    "userName,bookingNumber,eventTitle,newName",
+                    "Sent to both the previous and new ticket holder when a booking is transferred."
+            );
+            seedTemplate(
+                    "TICKET_CHECKED_IN",
+                    "You're checked in to {{eventTitle}}",
+                    "<p>Hi {{userName}},</p><p>Your ticket for booking <strong>{{bookingNumber}}</strong> — <strong>{{eventTitle}}</strong> — has been checked in. Enjoy the event!</p>",
+                    "You checked in with booking {{bookingNumber}} for {{eventTitle}}.",
+                    "userName,bookingNumber,eventTitle",
+                    "Sent when a gatekeeper/ticket inspector checks in a customer's ticket."
+            );
+            seedTemplate(
+                    "EVENT_CHAT_MESSAGE",
+                    "New message in {{eventTitle}} team chat",
+                    "<p>{{senderName}} sent a new message in the team chat for <strong>{{eventTitle}}</strong>.</p><p>Open the event chat to view and reply.</p>",
+                    "{{senderName}} sent a new message in {{eventTitle}} team chat.",
+                    "eventTitle,senderName",
+                    "Sent to an organizer/staff member who is not currently connected to the event chat when a new message arrives."
+            );
             log.info("Notification template seeder completed successfully");
         } catch (Exception e) {
             log.error("Notification template seeder failed: {}", e.getMessage(), e);

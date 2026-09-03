@@ -32,6 +32,7 @@ public class BookingRes {
     private LocalDateTime createdDate;
     private LocalDateTime cancelledAt;
     private String cancelledReason;
+    private LocalDateTime checkedInAt;
     private List<BookingItemRes> items;
     private PaymentRes latestPayment;
 }

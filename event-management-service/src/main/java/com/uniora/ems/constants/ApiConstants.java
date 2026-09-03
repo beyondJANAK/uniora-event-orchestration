@@ -72,7 +72,7 @@ public class ApiConstants extends GlobalApiConstants {
     }
 
     public static class Checkin {
-        public static final String SCAN_URL = API_VERSION + "/events/{eventId}/scan";
+        public static final String SCAN_URL = API_VERSION + "/staff/events/{eventId}/scan";
     }
 
     public static class AdminEvent {

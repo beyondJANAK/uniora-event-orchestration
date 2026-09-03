@@ -12,9 +12,13 @@ import com.uniora.ems.repo.BookingRepository;
 import com.uniora.ems.repo.EventRepository;
 import com.uniora.ems.repo.EventStaffRepository;
 import com.uniora.shared_library.constants.GlobalAppConstants;
+import com.uniora.shared_library.dto.event.NotificationEvent;
+import com.uniora.shared_library.enums.notification.NotificationChannel;
+import com.uniora.shared_library.enums.notification.NotificationTemplateName;
 import com.uniora.shared_library.exception.AccessDeniedException;
 import com.uniora.shared_library.exception.BadRequestException;
 import com.uniora.shared_library.exception.ResourceNotFoundException;
+import com.uniora.shared_library.messaging.NotificationPublisher;
 import com.uniora.shared_library.utils.EntityLookupUtil;
 import com.uniora.shared_library.utils.common.AppUtil;
 import com.uniora.shared_library.utils.common.LOG;
@@ -23,6 +27,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +37,7 @@ public class TicketScanService {
     private final BookingRepository bookingRepository;
     private final EventRepository eventRepository;
     private final EventStaffRepository eventStaffRepository;
+    private final NotificationPublisher notificationPublisher;
     private final String className = this.getClass().getName();
 
     @Transactional
@@ -65,6 +72,17 @@ public class TicketScanService {
             bookingRepository.save(booking);
             event.setTotalCheckedIn(event.getTotalCheckedIn() + 1);
             eventRepository.save(event);
+
+            notificationPublisher.publish(NotificationEvent.builder()
+                    .recipientEmail(booking.getContactEmail())
+                    .recipientName(booking.getContactName())
+                    .templateName(NotificationTemplateName.TICKET_CHECKED_IN)
+                    .channels(Set.of(NotificationChannel.EMAIL, NotificationChannel.IN_APP))
+                    .variables(Map.of(
+                            "userName", booking.getContactName(),
+                            "bookingNumber", booking.getBookingNumber(),
+                            "eventTitle", event.getTitle()))
+                    .build());
         }
 
         return ScanTicketRes.builder()
