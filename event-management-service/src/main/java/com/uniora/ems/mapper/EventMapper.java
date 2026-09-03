@@ -159,9 +159,9 @@ public interface EventMapper {
           and (#{minPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) >= #{minPrice})
           and (#{maxPrice}::numeric is null or (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) <= #{maxPrice})
         order by
-          case when #{sortBy} = 'PRICE' then (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) end asc,
-          case when #{sortBy} = 'POPULARITY' then e.total_booked end desc,
-          e.start_date asc
+          e.start_date desc,
+          case when #{sortBy} = 'PRICE' then (select min(tt.price) from ticket_types tt where tt.event_id = e.id and tt.is_active = true) end,
+          case when #{sortBy} = 'POPULARITY' then e.total_booked end desc
     """)
     Page<PublicEventListRes> search(@Param("searchValue") String searchValue,
                                      @Param("categoryId") Long categoryId,
