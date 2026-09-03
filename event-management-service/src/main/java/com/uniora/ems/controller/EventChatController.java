@@ -51,6 +51,11 @@ public class EventChatController extends BaseController {
         return ResponseEntity.ok(successResponse(null, Message.SUCCESS, "Marked as read"));
     }
 
+    @GetMapping(ApiConstants.Room.ORGANIZER_ROOM_URL + ApiConstants.Room.SEEN)
+    public ResponseEntity<GlobalApiRes<?>> getOrganizerSeen(@PathVariable Long eventId, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(successResponse(eventChatService.getSeenAsOrganizer(eventId, urn), Message.SUCCESS, "Seen state fetched"));
+    }
+
     // ── Staff ──
 
     @PostMapping(ApiConstants.Room.STAFF_ROOM_URL + ApiConstants.Room.WS_TICKET)
@@ -72,5 +77,10 @@ public class EventChatController extends BaseController {
     public ResponseEntity<GlobalApiRes<?>> markStaffRead(@PathVariable Long eventId, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
         eventChatService.markReadAsStaff(eventId, urn);
         return ResponseEntity.ok(successResponse(null, Message.SUCCESS, "Marked as read"));
+    }
+
+    @GetMapping(ApiConstants.Room.STAFF_ROOM_URL + ApiConstants.Room.SEEN)
+    public ResponseEntity<GlobalApiRes<?>> getStaffSeen(@PathVariable Long eventId, @RequestHeader(name = GlobalAppConstants.HEADER_NAME_URN) String urn) {
+        return ResponseEntity.ok(successResponse(eventChatService.getSeenAsStaff(eventId, urn), Message.SUCCESS, "Seen state fetched"));
     }
 }

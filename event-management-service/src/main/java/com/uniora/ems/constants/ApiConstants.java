@@ -191,5 +191,6 @@ public class ApiConstants extends GlobalApiConstants {
         public static final String MESSAGES = "/messages";
         public static final String UNREAD_COUNT = "/unread-count";
         public static final String READ = "/read";
+        public static final String SEEN = "/seen";
     }
 }

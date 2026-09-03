@@ -47,7 +47,27 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             switch (envelope.getType()) {
                 case CHAT_MESSAGE -> {
                     String content = extractString(envelope.getPayload(), "content");
-                    eventChatService.sendMessage(eventId, participant, content);
+                    Long replyToId = extractLong(envelope.getPayload(), "replyToId");
+                    Long attachmentId = extractLong(envelope.getPayload(), "attachmentId");
+                    String attachmentName = extractString(envelope.getPayload(), "attachmentName");
+                    String attachmentType = extractString(envelope.getPayload(), "attachmentType");
+                    Long attachmentSize = extractLong(envelope.getPayload(), "attachmentSize");
+                    eventChatService.sendMessage(eventId, participant, content, replyToId,
+                            attachmentId, attachmentName, attachmentType, attachmentSize);
+                }
+                case MESSAGE_EDIT -> {
+                    Long messageId = extractLong(envelope.getPayload(), "messageId");
+                    String content = extractString(envelope.getPayload(), "content");
+                    eventChatService.editMessage(eventId, participant, messageId, content);
+                }
+                case MESSAGE_DELETE -> {
+                    Long messageId = extractLong(envelope.getPayload(), "messageId");
+                    eventChatService.deleteMessage(eventId, participant, messageId);
+                }
+                case REACTION_TOGGLE -> {
+                    Long messageId = extractLong(envelope.getPayload(), "messageId");
+                    String emoji = extractString(envelope.getPayload(), "emoji");
+                    eventChatService.toggleReaction(eventId, participant, messageId, emoji);
                 }
                 case CALL_JOIN -> chatSessionRegistry.joinCall(eventId, participant, session.getId());
                 case CALL_LEAVE -> chatSessionRegistry.leaveCall(eventId, participant, session.getId());
@@ -110,6 +130,17 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         if (payload instanceof Map<?, ?> map) {
             Object value = ((Map<String, Object>) map).get(key);
             return value == null ? null : value.toString();
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Long extractLong(Object payload, String key) {
+        if (payload instanceof Map<?, ?> map) {
+            Object value = ((Map<String, Object>) map).get(key);
+            if (value instanceof Number n) {
+                return n.longValue();
+            }
         }
         return null;
     }

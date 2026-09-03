@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -22,4 +23,18 @@ public class ChatMessageRes {
     private String senderName;
     private String content;
     private LocalDateTime createdDate;
+
+    private Long replyToId;
+    private String replyToSenderName;
+    private String replyToContent;
+
+    private Long attachmentId;
+    private String attachmentName;
+    private String attachmentType;
+    private Long attachmentSize;
+
+    private boolean edited;
+    private boolean deleted;
+
+    private List<ChatReactionRes> reactions;
 }

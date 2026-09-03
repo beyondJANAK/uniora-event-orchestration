@@ -58,4 +58,34 @@ public class EventChatMessage {
 
     @Column(name = "created_date", nullable = false)
     private LocalDateTime createdDate;
+
+    // Reply-to snapshot (sender name + truncated content), denormalized at send time for the same
+    // reason as senderName - renders correctly even if the original message is later edited/deleted.
+    @Column(name = "reply_to_id")
+    private Long replyToId;
+
+    @Column(name = "reply_to_sender_name")
+    private String replyToSenderName;
+
+    @Column(name = "reply_to_content")
+    private String replyToContent;
+
+    @Column(name = "attachment_id")
+    private Long attachmentId;
+
+    @Column(name = "attachment_name")
+    private String attachmentName;
+
+    @Column(name = "attachment_type")
+    private String attachmentType;
+
+    @Column(name = "attachment_size")
+    private Long attachmentSize;
+
+    @Column(name = "edited_date")
+    private LocalDateTime editedDate;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean deleted = false;
 }

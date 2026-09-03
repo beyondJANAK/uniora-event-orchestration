@@ -19,6 +19,11 @@ public class WsEnvelope {
 
     public enum WsMessageType {
         CHAT_MESSAGE, SYSTEM, ERROR,
-        CALL_JOIN, CALL_LEAVE, CALL_SIGNAL, PTT_START, PTT_END, PRESENCE
+        CALL_JOIN, CALL_LEAVE, CALL_SIGNAL, PTT_START, PTT_END, PRESENCE,
+        // Client -> server: edit/delete one of the sender's own messages, toggle an emoji reaction.
+        MESSAGE_EDIT, MESSAGE_DELETE, REACTION_TOGGLE,
+        // Server -> client: broadcasts reflecting the above, plus the group "seen up to" watermark
+        // (see EventChatService#markRead / ChatSeenRes).
+        MESSAGE_EDITED, MESSAGE_DELETED, REACTION_UPDATED, SEEN_UPDATE
     }
 }

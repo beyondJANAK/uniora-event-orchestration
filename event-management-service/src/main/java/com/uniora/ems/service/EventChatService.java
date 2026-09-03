@@ -6,13 +6,17 @@ import com.uniora.ems.chat.ChatTicketService;
 import com.uniora.ems.chat.WsEnvelope;
 import com.uniora.ems.dto.req.ChatHistoryReq;
 import com.uniora.ems.dto.res.ChatMessageRes;
+import com.uniora.ems.dto.res.ChatReactionRes;
+import com.uniora.ems.dto.res.ChatSeenRes;
 import com.uniora.ems.dto.res.ChatUnreadRes;
 import com.uniora.ems.entity.Event;
 import com.uniora.ems.entity.EventChatMessage;
+import com.uniora.ems.entity.EventChatMessageReaction;
 import com.uniora.ems.entity.EventChatReadMarker;
 import com.uniora.ems.entity.EventStaff;
 import com.uniora.ems.entity.StaffIdentity;
 import com.uniora.ems.enums.ChatSenderType;
+import com.uniora.ems.repo.EventChatMessageReactionRepository;
 import com.uniora.ems.repo.EventChatMessageRepository;
 import com.uniora.ems.repo.EventChatReadMarkerRepository;
 import com.uniora.ems.repo.EventRepository;
@@ -38,6 +42,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +59,7 @@ public class EventChatService {
     private final EventStaffRepository eventStaffRepository;
     private final StaffIdentityRepository staffIdentityRepository;
     private final EventChatMessageRepository chatMessageRepository;
+    private final EventChatMessageReactionRepository reactionRepository;
     private final EventChatReadMarkerRepository readMarkerRepository;
     private final ChatTicketService chatTicketService;
     private final ChatSessionRegistry chatSessionRegistry;
@@ -100,7 +106,11 @@ public class EventChatService {
         List<EventChatMessage> messages = req.getBeforeMessageId() == null
                 ? chatMessageRepository.findByEventIdOrderByIdDesc(eventId, pageable)
                 : chatMessageRepository.findByEventIdAndIdLessThanOrderByIdDesc(eventId, req.getBeforeMessageId(), pageable);
-        List<ChatMessageRes> result = messages.stream().map(this::toRes).collect(Collectors.toList());
+        List<Long> ids = messages.stream().map(EventChatMessage::getId).toList();
+        Map<Long, List<ChatReactionRes>> reactionsByMessage = groupReactions(reactionRepository.findByMessageIdIn(ids));
+        List<ChatMessageRes> result = messages.stream()
+                .map(m -> toRes(m, reactionsByMessage.getOrDefault(m.getId(), List.of())))
+                .collect(Collectors.toList());
         Collections.reverse(result);
         return result;
     }
@@ -154,13 +164,106 @@ public class EventChatService {
         marker.setLastReadMessageId(latestId);
         marker.setUpdatedDate(LocalDateTime.now());
         readMarkerRepository.save(marker);
+        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.SEEN_UPDATE, computeSeen(eventId)));
     }
 
-    // ── Sending — called by the WS handler, not exposed as a REST endpoint. A live socket
-    // already proved identity + access at handshake time via the ticket. ──
+    // ── Seen indicator: "seen by everyone else", not a per-viewer receipt (see ChatSeenRes). ──
+
+    public ChatSeenRes getSeenAsOrganizer(Long eventId, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        Event event = EntityLookupUtil.findByIdOrThrow(eventRepository, eventId, "Event");
+        assertIsOrganizer(event);
+        return computeSeen(eventId);
+    }
+
+    public ChatSeenRes getSeenAsStaff(Long eventId, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        assertActiveStaffAndGetIdentity(eventId, authenticatedStaff.getStaffIdentityId());
+        return computeSeen(eventId);
+    }
+
+    private ChatSeenRes computeSeen(Long eventId) {
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event == null) {
+            return ChatSeenRes.builder().eventId(eventId).seenUpToId(0).build();
+        }
+        long min = readMarkerRepository.findByEventIdAndParticipantTypeAndParticipantRefId(eventId, ChatSenderType.ORGANIZER, event.getOrganizerId())
+                .map(EventChatReadMarker::getLastReadMessageId)
+                .orElse(0L);
+        LocalDateTime now = LocalDateTime.now();
+        for (EventStaff assignment : eventStaffRepository.findByEventId(eventId)) {
+            if (!StaffAssignmentValidator.isOperationallyValid(assignment, event, now)) {
+                continue;
+            }
+            long staffRead = readMarkerRepository.findByEventIdAndParticipantTypeAndParticipantRefId(eventId, ChatSenderType.STAFF, assignment.getStaffIdentityId())
+                    .map(EventChatReadMarker::getLastReadMessageId)
+                    .orElse(0L);
+            min = Math.min(min, staffRead);
+        }
+        return ChatSeenRes.builder().eventId(eventId).seenUpToId(min).build();
+    }
+
+    // ── Sending / editing / deleting / reacting — all called by the WS handler, not exposed as
+    // REST endpoints. A live socket already proved identity + access at handshake time via the
+    // ticket. ──
 
     @Transactional
-    public ChatMessageRes sendMessage(Long eventId, ChatParticipant sender, String content) {
+    public ChatMessageRes sendMessage(Long eventId, ChatParticipant sender, String content, Long replyToId,
+                                       Long attachmentId, String attachmentName, String attachmentType, Long attachmentSize) {
+        String trimmed = content == null ? "" : content.trim();
+        if (trimmed.isBlank() && attachmentId == null) {
+            throw new BadRequestException("Message cannot be empty");
+        }
+        if (trimmed.length() > MAX_CONTENT_LENGTH) {
+            throw new BadRequestException("Message is too long (max " + MAX_CONTENT_LENGTH + " characters)");
+        }
+
+        EventChatMessage.EventChatMessageBuilder builder = EventChatMessage.builder()
+                .eventId(eventId)
+                .senderType(sender.getType())
+                .senderRefId(sender.getRefId())
+                .senderName(sender.getName())
+                .content(trimmed)
+                .createdDate(LocalDateTime.now())
+                .attachmentId(attachmentId)
+                .attachmentName(attachmentName)
+                .attachmentType(attachmentType)
+                .attachmentSize(attachmentSize);
+
+        if (replyToId != null) {
+            chatMessageRepository.findByIdAndEventId(replyToId, eventId).ifPresent(original -> {
+                builder.replyToId(original.getId());
+                builder.replyToSenderName(original.getSenderName());
+                builder.replyToContent(truncateForReply(original));
+            });
+        }
+
+        EventChatMessage message = chatMessageRepository.save(builder.build());
+
+        ChatMessageRes res = toRes(message, List.of());
+        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.CHAT_MESSAGE, res));
+        notifyOfflineMembers(eventId, sender);
+        return res;
+    }
+
+    private String truncateForReply(EventChatMessage original) {
+        if (original.isDeleted()) {
+            return "This message was deleted";
+        }
+        if (!original.getContent().isBlank()) {
+            return original.getContent().length() > 120 ? original.getContent().substring(0, 120) + "…" : original.getContent();
+        }
+        return original.getAttachmentName() != null ? original.getAttachmentName() : "";
+    }
+
+    @Transactional
+    public ChatMessageRes editMessage(Long eventId, ChatParticipant sender, Long messageId, String content) {
+        EventChatMessage message = chatMessageRepository.findByIdAndEventId(messageId, eventId)
+                .orElseThrow(() -> new BadRequestException("Message not found"));
+        assertIsSender(message, sender);
+        if (message.isDeleted()) {
+            throw new BadRequestException("Cannot edit a deleted message");
+        }
         String trimmed = content == null ? "" : content.trim();
         if (trimmed.isBlank()) {
             throw new BadRequestException("Message cannot be empty");
@@ -168,21 +271,75 @@ public class EventChatService {
         if (trimmed.length() > MAX_CONTENT_LENGTH) {
             throw new BadRequestException("Message is too long (max " + MAX_CONTENT_LENGTH + " characters)");
         }
-
-        EventChatMessage message = EventChatMessage.builder()
-                .eventId(eventId)
-                .senderType(sender.getType())
-                .senderRefId(sender.getRefId())
-                .senderName(sender.getName())
-                .content(trimmed)
-                .createdDate(LocalDateTime.now())
-                .build();
+        message.setContent(trimmed);
+        message.setEditedDate(LocalDateTime.now());
         message = chatMessageRepository.save(message);
 
-        ChatMessageRes res = toRes(message);
-        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.CHAT_MESSAGE, res));
-        notifyOfflineMembers(eventId, sender);
+        ChatMessageRes res = toRes(message, groupReactions(reactionRepository.findByMessageId(messageId)).getOrDefault(messageId, List.of()));
+        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.MESSAGE_EDITED, res));
         return res;
+    }
+
+    @Transactional
+    public void deleteMessage(Long eventId, ChatParticipant sender, Long messageId) {
+        EventChatMessage message = chatMessageRepository.findByIdAndEventId(messageId, eventId)
+                .orElseThrow(() -> new BadRequestException("Message not found"));
+        assertIsSender(message, sender);
+        message.setDeleted(true);
+        message.setContent("");
+        message.setAttachmentId(null);
+        message.setAttachmentName(null);
+        message.setAttachmentType(null);
+        message.setAttachmentSize(null);
+        chatMessageRepository.save(message);
+        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.MESSAGE_DELETED, Map.of("id", messageId)));
+    }
+
+    @Transactional
+    public void toggleReaction(Long eventId, ChatParticipant participant, Long messageId, String emoji) {
+        if (emoji == null || emoji.isBlank() || emoji.length() > 8) {
+            throw new BadRequestException("Invalid reaction");
+        }
+        chatMessageRepository.findByIdAndEventId(messageId, eventId)
+                .orElseThrow(() -> new BadRequestException("Message not found"));
+
+        reactionRepository.findByMessageIdAndParticipantTypeAndParticipantRefIdAndEmoji(messageId, participant.getType(), participant.getRefId(), emoji)
+                .ifPresentOrElse(
+                        reactionRepository::delete,
+                        () -> reactionRepository.save(EventChatMessageReaction.builder()
+                                .messageId(messageId)
+                                .participantType(participant.getType())
+                                .participantRefId(participant.getRefId())
+                                .participantName(participant.getName())
+                                .emoji(emoji)
+                                .createdDate(LocalDateTime.now())
+                                .build())
+                );
+
+        List<ChatReactionRes> reactions = groupReactions(reactionRepository.findByMessageId(messageId)).getOrDefault(messageId, List.of());
+        chatSessionRegistry.broadcast(eventId, new WsEnvelope(WsEnvelope.WsMessageType.REACTION_UPDATED,
+                Map.of("messageId", messageId, "reactions", reactions)));
+    }
+
+    private void assertIsSender(EventChatMessage message, ChatParticipant sender) {
+        if (message.getSenderType() != sender.getType() || !message.getSenderRefId().equals(sender.getRefId())) {
+            throw new AccessDeniedException("You can only modify your own messages");
+        }
+    }
+
+    private Map<Long, List<ChatReactionRes>> groupReactions(List<EventChatMessageReaction> reactions) {
+        Map<Long, Map<String, List<EventChatMessageReaction>>> byMessageThenEmoji = reactions.stream()
+                .collect(Collectors.groupingBy(EventChatMessageReaction::getMessageId, LinkedHashMap::new,
+                        Collectors.groupingBy(EventChatMessageReaction::getEmoji, LinkedHashMap::new, Collectors.toList())));
+        Map<Long, List<ChatReactionRes>> result = new LinkedHashMap<>();
+        byMessageThenEmoji.forEach((messageId, byEmoji) -> result.put(messageId, byEmoji.entrySet().stream()
+                .map(e -> ChatReactionRes.builder()
+                        .emoji(e.getKey())
+                        .count(e.getValue().size())
+                        .reactorKeys(e.getValue().stream().map(r -> r.getParticipantType() + ":" + r.getParticipantRefId()).toList())
+                        .build())
+                .toList()));
+        return result;
     }
 
     // Notifies members who aren't currently connected to this room AND don't already have an
@@ -258,7 +415,7 @@ public class EventChatService {
         return EntityLookupUtil.findByIdOrThrow(staffIdentityRepository, staffIdentityId, "Staff identity");
     }
 
-    private ChatMessageRes toRes(EventChatMessage m) {
+    private ChatMessageRes toRes(EventChatMessage m, List<ChatReactionRes> reactions) {
         return ChatMessageRes.builder()
                 .id(m.getId())
                 .eventId(m.getEventId())
@@ -267,6 +424,16 @@ public class EventChatService {
                 .senderName(m.getSenderName())
                 .content(m.getContent())
                 .createdDate(m.getCreatedDate())
+                .replyToId(m.getReplyToId())
+                .replyToSenderName(m.getReplyToSenderName())
+                .replyToContent(m.getReplyToContent())
+                .attachmentId(m.getAttachmentId())
+                .attachmentName(m.getAttachmentName())
+                .attachmentType(m.getAttachmentType())
+                .attachmentSize(m.getAttachmentSize())
+                .edited(m.getEditedDate() != null)
+                .deleted(m.isDeleted())
+                .reactions(reactions)
                 .build();
     }
 }

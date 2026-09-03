@@ -236,7 +236,7 @@ public interface EventMapper {
         order by
           case when #{sortBy} = 'PRICE' then eb.minPrice end asc,
           case when #{sortBy} = 'POPULARITY' then eb.totalBooked end desc,
-          rank desc, sim desc, eb.id desc
+          rank desc, sim desc, eb.startDate asc, eb.id desc
     """)
     Page<PublicEventListRes> searchByKeyword(@Param("searchValue") String searchValue,
                                               @Param("categoryId") Long categoryId,
