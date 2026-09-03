@@ -149,12 +149,9 @@ public class NotificationService {
 
         if (channel == NotificationChannel.EMAIL) {
             dispatchEmail(notificationLog, recipientEmail, resolvedSubject, resolvedBody);
-        } else if (event.getUserId() == null) {
-            log.warn("Skipping IN_APP notification for recipientEmail={}: no userId to attach it to", recipientEmail);
-            notificationLog.setStatus(NotificationStatus.FAILED);
-            notificationLog.setErrorMessage("IN_APP channel requires a userId");
-            notificationLogRepository.save(notificationLog);
         } else {
+            // IN_APP for a recipient with no auth-service account (event staff) is looked up by
+            // recipientEmail instead of userId - see getMyStaffNotifications/getNotificationsForEmail.
             notificationLog.setStatus(NotificationStatus.SENT);
             notificationLogRepository.save(notificationLog);
         }
@@ -196,6 +193,35 @@ public class NotificationService {
     public boolean markAllAsRead(String urn) {
         LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
         notificationLogRepository.markAllAsRead(authenticatedUser.getId(), NotificationStatus.READ.name());
+        return true;
+    }
+
+    // ── Staff (no auth-service userId - scoped by recipientEmail from their staff session token) ──
+
+    public PaginatedRes<NotificationLogRes> getMyStaffNotifications(String staffEmail, NotificationFilterReq req, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        return PaginatedResHandler.getPaginatedData(
+                notificationMapper.getNotificationsForEmail(staffEmail, req.getType(), req.getStatus(), req.getPagination())
+        );
+    }
+
+    @Transactional
+    public Long markStaffAsRead(String staffEmail, Long notificationId, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        NotificationLog notification = EntityLookupUtil.findByIdOrThrow(notificationLogRepository, notificationId, "Notification");
+        if (notification.getUserId() != null || notification.getRecipientEmail() == null
+                || !notification.getRecipientEmail().equalsIgnoreCase(staffEmail)) {
+            throw new com.uniora.shared_library.exception.AccessDeniedException("Access denied");
+        }
+        notification.setStatus(NotificationStatus.READ);
+        notification.setReadAt(LocalDateTime.now());
+        return notificationLogRepository.save(notification).getId();
+    }
+
+    @Transactional
+    public boolean markAllStaffAsRead(String staffEmail, String urn) {
+        LOG.info(urn, className, AppUtil.getMethodName(), GlobalAppConstants.REQUEST, null);
+        notificationLogRepository.markAllAsReadByEmail(staffEmail, NotificationStatus.READ.name());
         return true;
     }
 

@@ -391,7 +391,8 @@ public class EventChatService {
         if (recipientType == ChatSenderType.ORGANIZER) {
             builder.userId(recipientRefId).channels(Set.of(NotificationChannel.EMAIL, NotificationChannel.IN_APP));
         } else {
-            builder.recipientEmail(recipientEmail).recipientName(recipientName).channels(Set.of(NotificationChannel.EMAIL));
+            builder.recipientEmail(recipientEmail).recipientName(recipientName)
+                    .channels(Set.of(NotificationChannel.EMAIL, NotificationChannel.IN_APP));
         }
         notificationPublisher.publish(builder.build());
     }

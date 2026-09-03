@@ -69,6 +69,35 @@ public interface NotificationMapper {
             Page<NotificationLogRes> page
     );
 
+    // Event staff (volunteers/gatekeepers/managers) have no auth-service userId - their
+    // NotificationLog rows are keyed by recipientEmail instead (see NotificationService.dispatchChannel).
+    @Select("""
+        select nl.id           as id,
+               nl.user_id      as userId,
+               nl.type         as type,
+               nl.status       as status,
+               nl.subject      as subject,
+               nl.body         as body,
+               nl.read_at      as readAt,
+               nl.error_message as errorMessage,
+               nl.created_date as createdDate,
+               coalesce(nt.name, 'CUSTOM') as templateName
+        from notification_log nl
+        left join notification_template nt on nl.template_id = nt.id
+        where nl.user_id is null
+          and lower(nl.recipient_email) = lower(#{email})
+          and nl.is_active = true
+          and (#{type}::text is null or nl.type = #{type})
+          and (#{status}::text is null or nl.status = #{status})
+        order by nl.created_date desc
+    """)
+    Page<NotificationLogRes> getNotificationsForEmail(
+            @Param("email") String email,
+            @Param("type") String type,
+            @Param("status") String status,
+            Page<NotificationLogRes> page
+    );
+
     @Select("""
         select nl.id           as id,
                nl.user_id      as userId,
